@@ -4,8 +4,8 @@ export type Envelope<T> = {
   fetchedAt?: string;
   nextRetryAt?: string;
   data?: T;
-  /** Present when the Source isn't set up: names the setup command to run. */
-  problem?: { message: string; command: string };
+  /** Present when the Source isn't set up: names the setup command to run, if a command fixes it. */
+  problem?: { message: string; command?: string };
 };
 
 export type CalendarEvent = {
@@ -27,3 +27,22 @@ export type CalendarDay = {
 };
 
 export type CalendarData = CalendarDay[];
+
+export type CIStatus = 'passing' | 'failing' | 'pending' | 'none';
+
+export type GitHubItem = {
+  owner: string;
+  repository: string;
+  number: number;
+  title: string;
+  link: string;
+  updatedAt: string;
+  /** Set on my own pull requests only. */
+  ciStatus?: CIStatus;
+};
+
+export type GitHubData = {
+  reviewRequests: GitHubItem[];
+  myPullRequests: GitHubItem[];
+  assignedIssues: GitHubItem[];
+};

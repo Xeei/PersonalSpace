@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/Xeei/PersonalSpace/internal/config"
+	"github.com/Xeei/PersonalSpace/internal/github"
+	"github.com/Xeei/PersonalSpace/internal/githubapi"
 	"github.com/Xeei/PersonalSpace/internal/googlecal"
 	"github.com/Xeei/PersonalSpace/internal/secrets"
 	"github.com/Xeei/PersonalSpace/internal/server"
@@ -25,6 +27,7 @@ const usage = `Usage: personalspace <command> [flags]
 Commands:
   serve        Run the Dashboard in the foreground
   auth google  Sign in to Google once so the Dashboard can read your calendars
+  auth github  Store a read-only GitHub token for one owner (--owner <name>)
 
 Run "personalspace <command> -h" for a command's flags.
 `
@@ -45,11 +48,14 @@ func run(args []string, stdout, stderr io.Writer) error {
 	case "serve":
 		return serve(args[1:], stdout, stderr)
 	case "auth":
-		if len(args) < 2 || args[1] != "google" {
-			fmt.Fprint(stderr, usage)
-			return errors.New(`"auth" needs a Source: personalspace auth google`)
+		switch {
+		case len(args) >= 2 && args[1] == "google":
+			return authGoogle(args[2:], stdout, stderr)
+		case len(args) >= 2 && args[1] == "github":
+			return authGitHub(args[2:], stdout, stderr)
 		}
-		return authGoogle(args[2:], stdout, stderr)
+		fmt.Fprint(stderr, usage)
+		return errors.New(`"auth" needs a Source: personalspace auth google, or personalspace auth github --owner <name>`)
 	case "-h", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return nil
@@ -85,6 +91,7 @@ func serve(args []string, stdout, stderr io.Writer) error {
 			Frontend:    webui.FS(),
 			Calendar:    &googlecal.Source{Store: secrets.Keychain{}},
 			CalendarIDs: cfg.Calendar.IDs,
+			GitHub:      githubOwners(cfg.GitHub.Owners),
 			Now:         time.Now,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -104,4 +111,14 @@ func serve(args []string, stdout, stderr io.Writer) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// githubOwners builds one GitHub Source per configured owner, each reading that
+// owner's token from Keychain.
+func githubOwners(names []string) []github.Owner {
+	owners := make([]github.Owner, 0, len(names))
+	for _, name := range names {
+		owners = append(owners, github.Owner{Name: name, Source: &githubapi.Source{Owner: name, Store: secrets.Keychain{}}})
+	}
+	return owners
 }

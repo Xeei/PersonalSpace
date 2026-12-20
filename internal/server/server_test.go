@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Xeei/PersonalSpace/internal/calendar"
+	"github.com/Xeei/PersonalSpace/internal/github"
 	"github.com/Xeei/PersonalSpace/internal/server"
 )
 
@@ -19,6 +20,7 @@ import (
 type serverDeps struct {
 	calendar    calendar.Source
 	calendarIDs []string
+	github      []github.Owner
 	// now fixes the clock; clock, when set, is a clock the test moves itself.
 	now   time.Time
 	clock *fakeClock
@@ -69,6 +71,7 @@ func startServerWith(t *testing.T, deps serverDeps) *httptest.Server {
 		Frontend:    frontend,
 		Calendar:    deps.calendar,
 		CalendarIDs: deps.calendarIDs,
+		GitHub:      deps.github,
 		Now:         deps.clock.Now,
 	}))
 	t.Cleanup(srv.Close)

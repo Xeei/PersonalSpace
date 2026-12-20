@@ -119,3 +119,21 @@ func TestEmptyCalendarIDsIsAnErrorNamingTheFile(t *testing.T) {
 		t.Errorf("Load() error = %v, want one naming %s", err, path)
 	}
 }
+
+func TestGitHubOwnersComeFromFile(t *testing.T) {
+	cfg, err := config.Load(writeConfig(t, "[github]\nowners = [\"xeei\", \"team\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.GitHub.Owners, []string{"xeei", "team"}) {
+		t.Errorf("GitHub.Owners = %q, want [xeei team]", cfg.GitHub.Owners)
+	}
+}
+
+func TestBlankGitHubOwnerIsAnErrorNamingTheFile(t *testing.T) {
+	path := writeConfig(t, "[github]\nowners = [\"xeei\", \" \"]\n")
+	_, err := config.Load(path)
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("Load() error = %v, want one naming %s", err, path)
+	}
+}
