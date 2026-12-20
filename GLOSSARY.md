@@ -5,8 +5,12 @@ A private, single-user dashboard that gathers the owner's day-to-day information
 ## Language
 
 **Dashboard**:
-The single page the owner opens to see everything at a glance; it is made up of Widgets.
+The private app the owner opens to see their information; it has an Overview and one page per Widget, reached from a sidebar.
 _Avoid_: Start page, home, homepage
+
+**Overview**:
+The Dashboard page that opens first and shows a short version of every Widget together.
+_Avoid_: Home, summary, landing page
 
 **Widget**:
 One self-contained block on the Dashboard that shows one kind of information, such as today's calendar or GitHub activity.
