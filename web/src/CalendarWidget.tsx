@@ -1,8 +1,9 @@
-import type { CalendarData, CalendarEvent } from './api';
+import { useId } from 'react';
+import type { CalendarData, CalendarDay, CalendarEvent } from './api';
 import { useWidget, type WidgetResult } from './useWidget';
 import { WidgetMessage } from './WidgetMessage';
 
-/** The Calendar Widget's full form: today's events from Google Calendar. */
+/** The Calendar Widget's full form: today, then the next 7 days, from Google Calendar. */
 export function CalendarWidget() {
   const result = useWidget<CalendarData>('/api/calendar');
 
@@ -34,7 +35,7 @@ function CalendarBody({ result }: { result: WidgetResult<CalendarData> }) {
   if (envelope.state === 'empty') {
     return (
       <WidgetMessage icon={<CalendarCheckIcon />} accent title="Nothing on your calendar">
-        <p>No events today.</p>
+        <p>No events today or in the next 7 days.</p>
       </WidgetMessage>
     );
   }
@@ -46,41 +47,177 @@ function CalendarBody({ result }: { result: WidgetResult<CalendarData> }) {
     );
   }
 
-  const today = envelope.data[0];
+  const [today, ...week] = envelope.data;
   return (
-    <div className="calendar-day">
-      <h3 className="widget-section-title">Today</h3>
-      {today.allDayEvents.length > 0 && (
-        <div className="calendar-all-day">
-          {today.allDayEvents.map((event) => (
-            <a key={event.link} className="calendar-chip" href={event.link} target="_blank" rel="noreferrer">
-              {event.title}
-            </a>
-          ))}
-        </div>
-      )}
-      <ol className="calendar-events">
-        {today.timedEvents.map((event) => (
-          <TimedEvent key={event.link} event={event} />
-        ))}
-      </ol>
-    </div>
+    <>
+      <TodaySection day={today} />
+      <WeekSection days={week} />
+    </>
   );
 }
 
-function TimedEvent({ event }: { event: CalendarEvent }) {
+function TodaySection({ day }: { day: CalendarDay }) {
+  const headingId = useId();
+  const isFree = day.allDayEvents.length === 0 && day.timedEvents.length === 0;
   return (
-    <li className="calendar-event">
+    <section className="calendar-day" aria-labelledby={headingId}>
+      <h3 id={headingId} className="widget-section-title">
+        Today
+      </h3>
+      {day.allDayEvents.length > 0 && (
+        <div className="calendar-all-day">
+          {day.allDayEvents.map((event) => (
+            <AllDayChip key={event.link} event={event} />
+          ))}
+        </div>
+      )}
+      {day.timedEvents.length > 0 && (
+        <ol className="calendar-events">
+          {day.timedEvents.map((event) => (
+            <TodayEvent key={event.link} event={event} />
+          ))}
+        </ol>
+      )}
+      {isFree && <span className="calendar-free">Free</span>}
+    </section>
+  );
+}
+
+/** One of today's events: earlier ones are muted, the current one highlighted. */
+function TodayEvent({ event }: { event: CalendarEvent }) {
+  const className = ['calendar-event', event.isNow && 'calendar-event-now', event.hasEnded && 'calendar-event-past']
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <li className={className}>
       <span className="calendar-event-time">
         {formatTime(event.start)} – {formatTime(event.end)}
       </span>
-      <a className="calendar-event-title" href={event.link} target="_blank" rel="noreferrer">
-        {event.title}
-      </a>
+      <div className="calendar-event-main">
+        {event.isNow && <span className="calendar-event-now-label">Now</span>}
+        <a className="calendar-event-title" href={event.link} target="_blank" rel="noreferrer">
+          {event.title}
+        </a>
+      </div>
+      {event.meetingLink && !event.hasEnded && (
+        <a
+          className={event.isNow ? 'calendar-join calendar-join-now' : 'calendar-join'}
+          href={event.meetingLink}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Join ${event.title}`}
+        >
+          <VideoIcon size={14} />
+          Join
+        </a>
+      )}
     </li>
   );
 }
 
+function WeekSection({ days }: { days: CalendarDay[] }) {
+  const headingId = useId();
+  return (
+    <section className="calendar-week" aria-labelledby={headingId}>
+      <h3 id={headingId} className="widget-section-title">
+        Next 7 days
+      </h3>
+      <ol className="calendar-week-days">
+        {days.map((day) => (
+          <WeekDay key={day.date} day={day} />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function WeekDay({ day }: { day: CalendarDay }) {
+  const date = localDate(day.date);
+  const isFree = day.allDayEvents.length === 0 && day.timedEvents.length === 0;
+  return (
+    <li className="calendar-week-day">
+      <div className="calendar-week-date">
+        <span className="calendar-week-dow">{weekdayFormat.format(date)}</span>
+        <span className="calendar-week-daymonth">{dayMonthFormat.format(date)}</span>
+      </div>
+      <div className="calendar-week-events">
+        {day.allDayEvents.length > 0 && (
+          <div className="calendar-all-day">
+            {day.allDayEvents.map((event) => (
+              <AllDayChip key={event.link} event={event} showRange />
+            ))}
+          </div>
+        )}
+        {day.timedEvents.map((event) => (
+          <div key={event.link} className="calendar-week-event">
+            <span className="calendar-week-time">{weekTime(event, date)}</span>
+            <a className="calendar-week-title" href={event.link} target="_blank" rel="noreferrer">
+              {event.title}
+            </a>
+            {event.meetingLink && (
+              <a
+                className="calendar-week-join"
+                href={event.meetingLink}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Join ${event.title}`}
+              >
+                <VideoIcon size={15} />
+              </a>
+            )}
+          </div>
+        ))}
+        {isFree && <span className="calendar-free">Free</span>}
+      </div>
+    </li>
+  );
+}
+
+/** An all-day event's chip; in the week, one covering several days shows its range. */
+function AllDayChip({ event, showRange = false }: { event: CalendarEvent; showRange?: boolean }) {
+  return (
+    <a className="calendar-chip" href={event.link} target="_blank" rel="noreferrer">
+      {event.title}
+      {showRange && spansDays(event) && <span className="calendar-chip-sub">{dayRange(event)}</span>}
+    </a>
+  );
+}
+
+/**
+ * A timed event's time on one day of the week: its start, or for an event
+ * carried over from an earlier day, "until 12:00", or "all day" when it runs
+ * through the whole day.
+ */
+function weekTime(event: CalendarEvent, day: Date): string {
+  const dayStart = day.getTime();
+  const dayEnd = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  if (Date.parse(event.start) >= dayStart) return formatTime(event.start);
+  if (Date.parse(event.end) >= dayEnd) return 'all day';
+  return `until ${formatTime(event.end)}`;
+}
+
+/** Midnight of a "YYYY-MM-DD" date in the Mac's local time zone. */
+function localDate(isoDate: string): Date {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** The last day an all-day event covers: its end is the exclusive midnight after. */
+function lastDay(event: CalendarEvent): Date {
+  return new Date(Date.parse(event.end) - 1);
+}
+
+function spansDays(event: CalendarEvent): boolean {
+  return new Date(event.start).toDateString() !== lastDay(event).toDateString();
+}
+
+/** "Tue – Thu" for an all-day event covering several days. */
+function dayRange(event: CalendarEvent): string {
+  return `${weekdayFormat.format(new Date(event.start))} – ${weekdayFormat.format(lastDay(event))}`;
+}
+
+const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
+const dayMonthFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** A time in the Mac's local time zone, as "09:30". */
@@ -136,6 +273,15 @@ function LinkIcon() {
     <svg width="20" height="20" {...iconProps}>
       <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
       <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+    </svg>
+  );
+}
+
+function VideoIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} {...iconProps}>
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+      <path d="m22 8-6 4 6 4V8z" />
     </svg>
   );
 }

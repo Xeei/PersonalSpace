@@ -35,12 +35,24 @@ type Event struct {
 	Response string
 }
 
+// windowDays is how many days the Calendar Widget shows: today and the 7 after it.
+const windowDays = 8
+
+// Declined is the owner's response to an event they won't attend.
+const Declined = "declined"
+
 // Window is the stretch of time the Calendar Widget shows: from the start of
-// today to the start of tomorrow, in now's time zone.
+// today to the end of the 7th day after today, in now's time zone.
 func Window(now time.Time) (from, to time.Time) {
+	from = startOfDay(now, 0)
+	return from, startOfDay(now, windowDays)
+}
+
+// startOfDay is midnight n days after now's day, in now's time zone. Building
+// it from the date, not by adding hours, keeps it right across DST changes.
+func startOfDay(now time.Time, n int) time.Time {
 	y, m, d := now.Date()
-	from = time.Date(y, m, d, 0, 0, 0, 0, now.Location())
-	return from, from.AddDate(0, 0, 1)
+	return time.Date(y, m, d+n, 0, 0, 0, 0, now.Location())
 }
 
 // Day is one day of the Calendar Widget's view.
@@ -57,32 +69,64 @@ type EventView struct {
 	End         time.Time `json:"end"`
 	Link        string    `json:"link"`
 	MeetingLink string    `json:"meetingLink,omitempty"`
+	// IsNow marks today's timed event in progress: start <= now < end.
+	IsNow bool `json:"isNow"`
+	// HasEnded marks a timed event that ended by now. The Widget mutes it and
+	// offers no Join; deciding it here keeps one clock, the injected one.
+	HasEnded bool `json:"hasEnded"`
 }
 
-// View builds the Calendar Widget's days from the Source's events, with times
-// in now's time zone.
+// View builds the Calendar Widget's days, today first, from the Source's
+// events. An event appears on every day it overlaps; events the owner declined
+// are left out. Times are in now's time zone.
 func View(events []Event, now time.Time) []Day {
-	from, _ := Window(now)
-	today := Day{Date: from.Format(time.DateOnly), AllDayEvents: []EventView{}, TimedEvents: []EventView{}}
-	for _, e := range events {
-		title := e.Title
-		if title == "" {
-			title = "(No title)" // as Google Calendar shows it
+	shown := slices.DeleteFunc(slices.Clone(events), func(e Event) bool { return e.Response == Declined })
+	view := make([]Day, windowDays)
+	for i := range view {
+		dayStart, dayEnd := startOfDay(now, i), startOfDay(now, i+1)
+		day := Day{Date: dayStart.Format(time.DateOnly), AllDayEvents: []EventView{}, TimedEvents: []EventView{}}
+		for _, e := range shown {
+			if !e.Start.Before(dayEnd) || !e.End.After(dayStart) {
+				continue
+			}
+			if e.AllDay {
+				day.AllDayEvents = append(day.AllDayEvents, eventView(e, now, false))
+			} else {
+				day.TimedEvents = append(day.TimedEvents, eventView(e, now, i == 0))
+			}
 		}
-		v := EventView{
-			Title:       title,
-			Start:       e.Start.In(now.Location()),
-			End:         e.End.In(now.Location()),
-			Link:        e.Link,
-			MeetingLink: e.MeetingLink,
-		}
-		if e.AllDay {
-			today.AllDayEvents = append(today.AllDayEvents, v)
-		} else {
-			today.TimedEvents = append(today.TimedEvents, v)
+		// Events from several calendars arrive one calendar after another.
+		slices.SortStableFunc(day.TimedEvents, func(a, b EventView) int { return a.Start.Compare(b.Start) })
+		view[i] = day
+	}
+	return view
+}
+
+// eventView is e as the Widget shows it. Only timed events today can be in
+// progress or have ended.
+func eventView(e Event, now time.Time, timedToday bool) EventView {
+	loc := now.Location()
+	title := e.Title
+	if title == "" {
+		title = "(No title)" // as Google Calendar shows it
+	}
+	return EventView{
+		Title:       title,
+		Start:       e.Start.In(loc),
+		End:         e.End.In(loc),
+		Link:        e.Link,
+		MeetingLink: e.MeetingLink,
+		IsNow:       timedToday && !now.Before(e.Start) && now.Before(e.End),
+		HasEnded:    timedToday && !now.Before(e.End),
+	}
+}
+
+// Empty reports whether the view has nothing to show on any day.
+func Empty(view []Day) bool {
+	for _, d := range view {
+		if len(d.AllDayEvents) > 0 || len(d.TimedEvents) > 0 {
+			return false
 		}
 	}
-	// Events from several calendars arrive one calendar after another.
-	slices.SortStableFunc(today.TimedEvents, func(a, b EventView) int { return a.Start.Compare(b.Start) })
-	return []Day{today}
+	return true
 }

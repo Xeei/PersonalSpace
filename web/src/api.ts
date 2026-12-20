@@ -14,6 +14,10 @@ export type CalendarEvent = {
   end: string;
   link: string;
   meetingLink?: string;
+  /** Today's timed event in progress: start <= now < end. */
+  isNow: boolean;
+  /** Today's timed event that has ended: muted, with no Join. */
+  hasEnded: boolean;
 };
 
 export type CalendarDay = {
