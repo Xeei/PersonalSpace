@@ -19,6 +19,12 @@
   --stale-bg: #fff4e0;
   --stale-border: #f0d8a6;
   --stale-text: #7a4a00;
+  --ci-pass-bg: #e4f3e8;
+  --ci-pass-text: #1c6b37;
+  --ci-fail-bg: #fce8e6;
+  --ci-fail-text: #b3261e;
+  --ci-pend-bg: #fff3d4;
+  --ci-pend-text: #7a5300;
   --font-body: Inter, system-ui, -apple-system, sans-serif;
   --font-display: 'Space Grotesk', system-ui, sans-serif;
 }
@@ -42,6 +48,12 @@
     --stale-bg: #2a2010;
     --stale-border: #4a3a1c;
     --stale-text: #f2c46d;
+    --ci-pass-bg: #15291d;
+    --ci-pass-text: #7fd8a0;
+    --ci-fail-bg: #3a1a18;
+    --ci-fail-text: #ff9c92;
+    --ci-pend-bg: #2d2410;
+    --ci-pend-text: #f2c46d;
   }
 }
 
@@ -148,6 +160,15 @@ a {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
+}
+
+.sidebar-label {
+  flex: 1;
+}
+
+.sidebar-link[aria-current='page'] .sidebar-badge {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .sidebar-refresh {
@@ -354,6 +375,130 @@ a {
   height: 14px;
   border-radius: 6px;
   background: var(--skeleton);
+}
+
+.skeleton-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A small rounded count, next to a list title or in the sidebar. */
+.count-chip {
+  min-width: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--chip-bg);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* GitHub Widget */
+.github-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.github-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.github-list-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.github-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.github-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  margin: 0 -10px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.github-item:hover {
+  background: var(--chip-bg);
+}
+
+.github-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.github-item-where {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.github-item-title {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.github-item-age {
+  flex: none;
+  width: 28px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.ci-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ci-badge-passing {
+  background: var(--ci-pass-bg);
+  color: var(--ci-pass-text);
+}
+
+.ci-badge-failing {
+  background: var(--ci-fail-bg);
+  color: var(--ci-fail-text);
+}
+
+.ci-badge-pending {
+  background: var(--ci-pend-bg);
+  color: var(--ci-pend-text);
+}
+
+.ci-badge-none {
+  background: var(--chip-bg);
+  color: var(--muted);
 }
 
 /* Calendar Widget */

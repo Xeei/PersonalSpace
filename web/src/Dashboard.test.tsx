@@ -13,6 +13,11 @@ function renderDashboard(path = '/') {
   );
 }
 
+/** How many times the page asked for one endpoint. */
+function callsTo(fetchMock: ReturnType<typeof stubApi>, path: string) {
+  return fetchMock.mock.calls.filter(([input]) => input === path).length;
+}
+
 function sidebarLink(name: string) {
   const nav = screen.getByRole('navigation', { name: 'Pages' });
   return within(nav).getByRole('link', { name });
@@ -79,13 +84,13 @@ describe('Dashboard', () => {
       await act(() => vi.advanceTimersByTimeAsync(0));
 
       const sidebar = screen.getByRole('complementary');
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(callsTo(fetchMock, '/api/calendar')).toBe(1);
       expect(sidebar).toHaveTextContent('Refreshed 14:12');
       expect(sidebar).toHaveTextContent('Next refresh 14:17');
 
       await act(() => vi.advanceTimersByTimeAsync(5 * 60 * 1000));
 
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(callsTo(fetchMock, '/api/calendar')).toBe(2);
       expect(sidebar).toHaveTextContent('Refreshed 14:17');
       expect(sidebar).toHaveTextContent('Next refresh 14:22');
     });
@@ -108,7 +113,7 @@ describe('Dashboard', () => {
       };
       await act(() => vi.advanceTimersByTimeAsync(60 * 1000));
 
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(callsTo(fetchMock, '/api/calendar')).toBe(2);
       expect(screen.getByText('Updated 14:13')).toBeInTheDocument();
     });
   });

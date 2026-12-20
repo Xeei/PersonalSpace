@@ -1,6 +1,9 @@
 import { Link, NavLink } from 'react-router';
+import type { GitHubData } from './api';
+import { GitHubIcon } from './icons';
 import { REFRESH_INTERVAL_MS, useRefresh } from './refresh';
 import { formatTime } from './time';
+import { useWidget } from './useWidget';
 
 const pages = [
   { to: '/', label: 'Overview', icon: <OverviewIcon /> },
@@ -10,6 +13,7 @@ const pages = [
 
 export function Sidebar() {
   const { refreshedAt } = useRefresh();
+  const reviews = useReviewCount();
   const nextRefresh = new Date(refreshedAt.getTime() + REFRESH_INTERVAL_MS);
   return (
     <div className="sidebar">
@@ -29,9 +33,19 @@ export function Sidebar() {
           {pages.map((page) => (
             <li key={page.to}>
               {/* NavLink sets aria-current="page" on the link to the current page. */}
-              <NavLink to={page.to} end className="sidebar-link">
+              <NavLink
+                to={page.to}
+                end
+                className="sidebar-link"
+                aria-label={page.to === '/github' && reviews > 0 ? `${page.label}, ${reviews} review requests` : undefined}
+              >
                 {page.icon}
-                <span>{page.label}</span>
+                <span className="sidebar-label">{page.label}</span>
+                {page.to === '/github' && reviews > 0 && (
+                  <span className="count-chip sidebar-badge" aria-hidden="true">
+                    {reviews}
+                  </span>
+                )}
               </NavLink>
             </li>
           ))}
@@ -50,6 +64,12 @@ export function Sidebar() {
       </p>
     </div>
   );
+}
+
+/** How many pull requests wait for my review, from the GitHub Widget's endpoint. */
+function useReviewCount(): number {
+  const result = useWidget<GitHubData>('/api/github');
+  return result.status === 'done' ? (result.envelope.data?.reviewRequests.length ?? 0) : 0;
 }
 
 function OverviewIcon() {
@@ -72,14 +92,3 @@ function CalendarIcon() {
   );
 }
 
-function GitHubIcon() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="6" cy="6" r="2.5" />
-      <circle cx="6" cy="18" r="2.5" />
-      <circle cx="18" cy="18" r="2.5" />
-      <path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-4" />
-      <path d="m13 4-2 2 2 2" />
-    </svg>
-  );
-}

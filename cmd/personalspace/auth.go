@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -9,9 +10,15 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
+	"golang.org/x/term"
+
+	"github.com/Xeei/PersonalSpace/internal/config"
+	"github.com/Xeei/PersonalSpace/internal/githubapi"
 	"github.com/Xeei/PersonalSpace/internal/googlecal"
 	"github.com/Xeei/PersonalSpace/internal/secrets"
 )
@@ -74,4 +81,61 @@ func authGoogle(args []string, stdout, stderr io.Writer) error {
 
 func openBrowser(url string) error {
 	return exec.Command("open", url).Start()
+}
+
+// authGitHub stores one owner's GitHub token in Keychain. The token is read
+// with hidden input, never from a flag, so it stays out of shell history.
+func authGitHub(args []string, stdout, stderr io.Writer) error {
+	defaultPath, err := config.DefaultPath()
+	if err != nil {
+		return err
+	}
+	flags := flag.NewFlagSet("auth github", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	owner := flags.String("owner", "", "the GitHub account or organization the token is for")
+	configPath := flags.String("config", defaultPath, "path to the config file")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q: the token is asked for, never given as an argument", flags.Arg(0))
+	}
+	name := strings.TrimSpace(*owner)
+	if name == "" {
+		return errors.New("--owner is required: personalspace auth github --owner <name>")
+	}
+
+	fmt.Fprintf(stderr, "Fine-grained, read-only GitHub token for %s (input hidden): ", name)
+	token, err := readSecret(os.Stdin)
+	fmt.Fprintln(stderr)
+	if err != nil {
+		return fmt.Errorf("reading the token: %w", err)
+	}
+	if token == "" {
+		return errors.New("no token given")
+	}
+	if err := githubapi.SaveToken(secrets.Keychain{}, name, token); err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "Stored the GitHub token for %s in Keychain.\n", name)
+
+	cfg, err := config.Load(*configPath)
+	if err == nil && !slices.Contains(cfg.GitHub.Owners, name) {
+		fmt.Fprintf(stdout, "%s isn't in the config file yet. Add it to the owners under [github] in %s.\n", name, *configPath)
+	}
+	return nil
+}
+
+// readSecret reads one line without echoing it when in is a terminal; piped
+// input is read as is.
+func readSecret(in *os.File) (string, error) {
+	if term.IsTerminal(int(in.Fd())) {
+		b, err := term.ReadPassword(int(in.Fd()))
+		return strings.TrimSpace(string(b)), err
+	}
+	line, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	return strings.TrimSpace(line), nil
 }

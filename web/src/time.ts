@@ -4,3 +4,26 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '
 export function formatTime(value: string | Date): string {
   return timeFormat.format(typeof value === 'string' ? new Date(value) : value);
 }
+
+/** How long ago a time was, as the GitHub Widget writes it: "now", "20m", "2h", "4d". */
+export function formatAge(value: string, now: number = Date.now()): string {
+  const minutes = Math.floor((now - new Date(value).getTime()) / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
+}
+
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** A date and time in the Mac's local time zone, as "17 Dec, 14:12". */
+export function formatDateTime(value: string): string {
+  return dateTimeFormat.format(new Date(value));
+}

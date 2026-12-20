@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Xeei/PersonalSpace/internal/calendar"
+	"github.com/Xeei/PersonalSpace/internal/github"
 )
 
 // Options are what the Dashboard's server is built from.
@@ -23,6 +24,8 @@ type Options struct {
 	Calendar calendar.Source
 	// CalendarIDs are the Google calendars the owner chose to show.
 	CalendarIDs []string
+	// GitHub are the configured GitHub owners, each with its own Source.
+	GitHub []github.Owner
 	// Now tells the current time; tests pass a fake clock.
 	Now func() time.Time
 }
@@ -31,6 +34,7 @@ type Options struct {
 func New(opts Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/calendar", calendarHandler(opts))
+	mux.Handle("GET /api/github", githubHandler(opts))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})

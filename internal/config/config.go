@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -18,12 +19,21 @@ const DefaultPort = 8765
 type Config struct {
 	Port     int      `toml:"port"`
 	Calendar Calendar `toml:"calendar"`
+	GitHub   GitHub   `toml:"github"`
 }
 
 // Calendar holds the Calendar Widget's settings.
 type Calendar struct {
 	// IDs are the Google calendars to show; "primary" is the owner's own.
 	IDs []string `toml:"ids"`
+}
+
+// GitHub holds the GitHub Widget's settings.
+type GitHub struct {
+	// Owners are the GitHub accounts to include: your personal account and
+	// each organization.
+	// Each needs its own token: personalspace auth github --owner <name>.
+	Owners []string `toml:"owners"`
 }
 
 func defaults() Config {
@@ -46,6 +56,11 @@ func Load(path string) (Config, error) {
 	}
 	if len(cfg.Calendar.IDs) == 0 {
 		return Config{}, fmt.Errorf("config file %s: calendar ids is empty; list at least one calendar, such as \"primary\"", path)
+	}
+	for _, owner := range cfg.GitHub.Owners {
+		if strings.TrimSpace(owner) == "" {
+			return Config{}, fmt.Errorf("config file %s: github owners has a blank name", path)
+		}
 	}
 	return cfg, nil
 }

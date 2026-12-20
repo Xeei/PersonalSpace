@@ -18,6 +18,9 @@ port = 8765
 
 [calendar]
 ids = ["primary", "team@group.calendar.google.com"]   # the calendars to show
+
+[github]
+owners = ["your-username", "your-org"]   # your account and each organization to include
 ```
 
 ## Connect Google Calendar
@@ -30,3 +33,30 @@ ids = ["primary", "team@group.calendar.google.com"]   # the calendars to show
 To sign in again later, run `bin/personalspace auth google`. It reuses the client stored in Keychain.
 
 **"Access blocked: PersonalSpace has not completed the Google verification process" (Error 403: access_denied)** means the app is still in Testing. Publish it as in step 2, then run `bin/personalspace auth google` again.
+
+## Connect GitHub
+
+Each owner in `[github] owners` needs its own token, because a fine-grained token covers one owner. For each owner, create a token at [Settings → Developer settings → Fine-grained tokens](https://github.com/settings/personal-access-tokens/new) with exactly these settings:
+
+- **Resource owner:** that owner (your account, or the organization).
+- **Expiration:** your choice. When the token expires, the GitHub Widget shows Not set up for that owner and names the command to run again.
+- **Repository access:** All repositories (or only the ones you want on the Dashboard).
+- **Repository permissions**, all **Read-only**:
+  - **Pull requests**: review requests and your pull requests
+  - **Issues**: issues assigned to you
+  - **Commit statuses**: CI results that report as commit statuses
+  - **Actions**: GitHub Actions workflow runs on your pull requests
+  - **Metadata**: selected automatically
+- No account permissions.
+
+An organization that requires approval for fine-grained tokens has to approve it before it works. As an organization admin, approve it under the organization's **Settings → Personal access tokens → Pending requests**.
+
+Then store it:
+
+```sh
+bin/personalspace auth github --owner <owner>
+```
+
+It asks for the token with hidden input, so the token never appears on screen or in shell history, and stores it in Keychain. The running Dashboard picks it up within a minute. To replace a token, run the command again.
+
+CI status covers commit statuses and GitHub Actions: a failed, timed-out or cancelled run counts as failing, a skipped one doesn't. Fine-grained tokens can't read check runs from other CI apps, so a pull request checked only by such an app shows **No checks**. If GitHub refuses a token (expired or revoked), the Widget says so and names the command to store a new one.

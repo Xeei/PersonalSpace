@@ -23,8 +23,9 @@ const (
 	stateUnavailable = "unavailable"
 )
 
-// problem tells the owner a Source isn't set up and which command fixes it.
+// problem tells the owner a Source isn't set up and, when a command fixes it,
+// which one. Without a command the fix is in the config file.
 type problem struct {
 	Message string `json:"message"`
-	Command string `json:"command"`
+	Command string `json:"command,omitempty"`
 }

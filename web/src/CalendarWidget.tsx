@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { CalendarData, CalendarDay, CalendarEvent } from './api';
+import { iconProps, RetryIcon } from './icons';
 import { formatTime } from './time';
 import { useWidget, type WidgetResult } from './useWidget';
 import { retryText, StaleBanner, WidgetHeader } from './WidgetHeader';
@@ -233,15 +234,6 @@ function LoadingSkeleton() {
   );
 }
 
-const iconProps = {
-  'aria-hidden': true,
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const;
 
 function CalendarIcon() {
   return (
@@ -279,11 +271,3 @@ function VideoIcon({ size }: { size: number }) {
   );
 }
 
-function RetryIcon() {
-  return (
-    <svg width="20" height="20" {...iconProps}>
-      <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
-      <path d="M21 3v5h-5" />
-    </svg>
-  );
-}
