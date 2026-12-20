@@ -22,8 +22,11 @@ ids = ["primary", "team@group.calendar.google.com"]   # the calendars to show
 
 ## Connect Google Calendar
 
-1. In Google Cloud Console, create a project, enable the **Google Calendar API**, and configure the OAuth consent screen with the `.../auth/calendar.readonly` scope. Set its publishing status to **In production**, so the sign-in doesn't expire after 7 days. The app stays unverified; click past the warning once when signing in.
-2. Create an OAuth client of type **Desktop app** and download its JSON.
-3. Run `bin/personalspace auth google --client-file <path to the JSON>`. It stores the client ID and secret in Keychain and opens the browser to sign in. Delete the JSON afterwards.
+1. In Google Cloud Console, create a project, enable the **Google Calendar API**, and configure the OAuth consent screen (Google Auth Platform) as **External**, with the `.../auth/calendar.readonly` scope.
+2. Publish the app: on the [Audience](https://console.cloud.google.com/auth/audience) page, under **Publishing status**, click **Publish app**. Skip verification. In production the sign-in keeps working; in Testing it expires after 7 days.
+3. Create an OAuth client of type **Desktop app** and download its JSON.
+4. Run `bin/personalspace auth google --client-file <path to the JSON>`. It stores the client ID and secret in Keychain and opens the browser to sign in. Google warns that it hasn't verified the app: click **Advanced**, then **Go to PersonalSpace (unsafe)**. Delete the JSON afterwards.
 
 To sign in again later, run `bin/personalspace auth google`. It reuses the client stored in Keychain.
+
+**"Access blocked: PersonalSpace has not completed the Google verification process" (Error 403: access_denied)** means the app is still in Testing. Publish it as in step 2, then run `bin/personalspace auth google` again.
