@@ -1,0 +1,107 @@
+// Command personalspace runs the PersonalSpace Dashboard.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Xeei/PersonalSpace/internal/config"
+	"github.com/Xeei/PersonalSpace/internal/googlecal"
+	"github.com/Xeei/PersonalSpace/internal/secrets"
+	"github.com/Xeei/PersonalSpace/internal/server"
+	"github.com/Xeei/PersonalSpace/internal/webui"
+)
+
+const usage = `Usage: personalspace <command> [flags]
+
+Commands:
+  serve        Run the Dashboard in the foreground
+  auth google  Sign in to Google once so the Dashboard can read your calendars
+
+Run "personalspace <command> -h" for a command's flags.
+`
+
+func main() {
+	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
+		fmt.Fprintln(os.Stderr, "personalspace:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return errors.New("no command given")
+	}
+	switch args[0] {
+	case "serve":
+		return serve(args[1:], stdout, stderr)
+	case "auth":
+		if len(args) < 2 || args[1] != "google" {
+			fmt.Fprint(stderr, usage)
+			return errors.New(`"auth" needs a Source: personalspace auth google`)
+		}
+		return authGoogle(args[2:], stdout, stderr)
+	case "-h", "--help", "help":
+		fmt.Fprint(stdout, usage)
+		return nil
+	default:
+		fmt.Fprint(stderr, usage)
+		return fmt.Errorf("unknown command %q", args[0])
+	}
+}
+
+func serve(args []string, stdout, stderr io.Writer) error {
+	defaultPath, err := config.DefaultPath()
+	if err != nil {
+		return err
+	}
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	configPath := flags.String("config", defaultPath, "path to the config file")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		return err
+	}
+	ln, err := server.Listen(cfg.Port)
+	if err != nil {
+		return fmt.Errorf("listening on port %d: %w", cfg.Port, err)
+	}
+
+	srv := &http.Server{
+		Handler: server.New(server.Options{
+			Frontend:    webui.FS(),
+			Calendar:    &googlecal.Source{Store: secrets.Keychain{}},
+			CalendarIDs: cfg.Calendar.IDs,
+			Now:         time.Now,
+		}),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
+	fmt.Fprintf(stdout, "PersonalSpace Dashboard on http://%s\n", ln.Addr())
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
+}

@@ -1,0 +1,50 @@
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router';
+import { CalendarWidget } from './CalendarWidget';
+import { Sidebar } from './Sidebar';
+
+/** The whole Dashboard: the sidebar and the page for the current address. */
+export function Dashboard() {
+  return (
+    <div className="dashboard">
+      <aside className="dashboard-sidebar">
+        <Sidebar />
+      </aside>
+      <Routes>
+        <Route path="/" element={<Page name="Overview" eyebrow="Overview" title={todayLabel()} />} />
+        <Route
+          path="/calendar"
+          element={
+            <Page name="Calendar" eyebrow={todayLabel()} title="Calendar">
+              <div className="page-widget">
+                <CalendarWidget />
+              </div>
+            </Page>
+          }
+        />
+        <Route path="/github" element={<Page name="GitHub" eyebrow={todayLabel()} title="GitHub" />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
+  );
+}
+
+function Page(props: { name: string; eyebrow: string; title: string; children?: ReactNode }) {
+  return (
+    <main className="page" aria-label={props.name}>
+      <header className="page-header">
+        <p className="page-eyebrow">{props.eyebrow}</p>
+        <h1 className="page-title">{props.title}</h1>
+      </header>
+      {props.children}
+    </main>
+  );
+}
+
+/** Today in the Mac's time zone, as the design writes it: "Monday, 21 December". */
+function todayLabel(): string {
+  const now = new Date();
+  const weekday = now.toLocaleDateString('en-GB', { weekday: 'long' });
+  const dayMonth = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  return `${weekday}, ${dayMonth}`;
+}
