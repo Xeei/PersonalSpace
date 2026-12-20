@@ -26,10 +26,11 @@ func calendarHandler(opts Options) http.Handler {
 			writeJSON(w, http.StatusOK, envelope{State: stateUnavailable})
 			return
 		}
+		view := calendar.View(events, now)
 		state := stateLoaded
-		if len(events) == 0 {
+		if calendar.Empty(view) {
 			state = stateEmpty
 		}
-		writeJSON(w, http.StatusOK, envelope{State: state, FetchedAt: &now, Data: calendar.View(events, now)})
+		writeJSON(w, http.StatusOK, envelope{State: state, FetchedAt: &now, Data: view})
 	})
 }
