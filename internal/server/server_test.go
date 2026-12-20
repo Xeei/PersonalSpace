@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -18,7 +19,27 @@ import (
 type serverDeps struct {
 	calendar    calendar.Source
 	calendarIDs []string
-	now         time.Time
+	// now fixes the clock; clock, when set, is a clock the test moves itself.
+	now   time.Time
+	clock *fakeClock
+}
+
+// fakeClock is a clock a test can move forward.
+type fakeClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
 }
 
 // startServer runs the real Dashboard server in memory with a fake built frontend.
@@ -41,11 +62,14 @@ func startServerWith(t *testing.T, deps serverDeps) *httptest.Server {
 	if deps.now.IsZero() {
 		deps.now = at(14, 12)
 	}
+	if deps.clock == nil {
+		deps.clock = &fakeClock{now: deps.now}
+	}
 	srv := httptest.NewServer(server.New(server.Options{
 		Frontend:    frontend,
 		Calendar:    deps.calendar,
 		CalendarIDs: deps.calendarIDs,
-		Now:         func() time.Time { return deps.now },
+		Now:         deps.clock.Now,
 	}))
 	t.Cleanup(srv.Close)
 	return srv
