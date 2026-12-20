@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import type { CalendarData, CalendarDay, CalendarEvent } from './api';
+import { formatTime } from './time';
 import { useWidget, type WidgetResult } from './useWidget';
+import { retryText, StaleBanner, WidgetHeader } from './WidgetHeader';
 import { WidgetMessage } from './WidgetMessage';
 
 /** The Calendar Widget's full form: today, then the next 7 days, from Google Calendar. */
@@ -9,12 +11,7 @@ export function CalendarWidget() {
 
   return (
     <section className="widget" aria-label="Calendar">
-      <header className="widget-header">
-        <span className="widget-icon">
-          <CalendarIcon />
-        </span>
-        <h2 className="widget-title">Calendar</h2>
-      </header>
+      <WidgetHeader icon={<CalendarIcon />} title="Calendar" result={result} />
       <CalendarBody result={result} />
     </section>
   );
@@ -42,7 +39,7 @@ function CalendarBody({ result }: { result: WidgetResult<CalendarData> }) {
   if (!envelope.data) {
     return (
       <WidgetMessage icon={<RetryIcon />} title="Google Calendar hasn't answered yet">
-        <p>No calendar information has arrived since the Dashboard started.</p>
+        <p>No calendar information has arrived since the Dashboard started.{retryText(envelope.nextRetryAt)}</p>
       </WidgetMessage>
     );
   }
@@ -50,6 +47,9 @@ function CalendarBody({ result }: { result: WidgetResult<CalendarData> }) {
   const [today, ...week] = envelope.data;
   return (
     <>
+      {envelope.state === 'stale' && (
+        <StaleBanner source="Google Calendar" fetchedAt={envelope.fetchedAt} nextRetryAt={envelope.nextRetryAt} />
+      )}
       <TodaySection day={today} />
       <WeekSection days={week} />
     </>
@@ -218,13 +218,6 @@ function dayRange(event: CalendarEvent): string {
 
 const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
 const dayMonthFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-/** A time in the Mac's local time zone, as "09:30". */
-function formatTime(iso: string): string {
-  return timeFormat.format(new Date(iso));
-}
-
 function LoadingSkeleton() {
   const widths = ['62%', '48%', '70%', '40%', '55%'];
   return (

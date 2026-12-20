@@ -16,6 +16,9 @@
   --code-bg: #f4f4f2;
   --faint: #6b6b75;
   --now-ring: #c5d3f7;
+  --stale-bg: #fff4e0;
+  --stale-border: #f0d8a6;
+  --stale-text: #7a4a00;
   --font-body: Inter, system-ui, -apple-system, sans-serif;
   --font-display: 'Space Grotesk', system-ui, sans-serif;
 }
@@ -36,6 +39,9 @@
     --code-bg: #0e0f11;
     --faint: #8f8f99;
     --now-ring: #34457c;
+    --stale-bg: #2a2010;
+    --stale-border: #4a3a1c;
+    --stale-text: #f2c46d;
   }
 }
 
@@ -144,6 +150,23 @@ a {
   font-weight: 600;
 }
 
+.sidebar-refresh {
+  margin: 0;
+  padding: 14px 12px 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sidebar-refresh svg {
+  flex: none;
+  margin-top: 2px;
+}
+
 /* Page header */
 .page-header {
   display: flex;
@@ -189,8 +212,52 @@ a {
 
 .widget-header {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.widget-header-name {
+  display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.widget-status {
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.widget-status-stale {
+  color: var(--stale-text);
+}
+
+.stale-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--stale-bg);
+  border: 1px solid var(--stale-border);
+  color: var(--stale-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.stale-banner svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.stale-banner p {
+  margin: 0;
+}
+
+.stale-banner strong {
+  font-weight: 600;
 }
 
 .widget-icon {

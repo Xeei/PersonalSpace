@@ -286,4 +286,57 @@ describe('Calendar Widget', () => {
     expect(days[1]).toHaveTextContent('all dayOffsite');
     expect(days[2]).toHaveTextContent('until 12:00Offsite');
   });
+
+  test.each([
+    ['loaded', { state: 'loaded', fetchedAt: '2026-12-21T14:12:00+07:00', data: calendarData({ '2026-12-21': today }) }, 'Updated 14:12'],
+    ['empty', { state: 'empty', fetchedAt: '2026-12-21T14:12:00+07:00', data: calendarData({}) }, 'Updated 14:12'],
+    ['stale', { state: 'stale', fetchedAt: '2026-12-21T14:02:00+07:00', nextRetryAt: '2026-12-21T14:13:00+07:00', data: calendarData({ '2026-12-21': today }) }, 'Stale · from 14:02'],
+    ['unavailable', { state: 'unavailable', nextRetryAt: '2026-12-21T14:13:00+07:00' }, 'Retrying at 14:13'],
+    ['not set up', { state: 'unavailable', nextRetryAt: '2026-12-21T14:13:00+07:00', problem: { message: "Google Calendar isn't connected", command: 'personalspace auth google' } }, 'Not set up'],
+  ])('the header shows the %s status', async (_state, envelope, status) => {
+    stubApi({ '/api/calendar': envelope });
+
+    const widget = openCalendarPage();
+
+    expect(await within(widget).findByText(status)).toBeInTheDocument();
+  });
+
+  test('the header shows Loading until the first response', () => {
+    stubApi({});
+
+    const widget = openCalendarPage();
+
+    expect(within(widget).getByText('Loading…')).toBeInTheDocument();
+  });
+
+  test('when Stale, keeps showing the last good information under a banner saying when it is from', async () => {
+    stubApi({
+      '/api/calendar': {
+        state: 'stale',
+        fetchedAt: '2026-12-21T14:02:00+07:00',
+        nextRetryAt: '2026-12-21T14:13:00+07:00',
+        data: calendarData({ '2026-12-21': today }),
+      },
+    });
+
+    const widget = openCalendarPage();
+
+    expect(
+      await within(widget).findByText(
+        "Google Calendar couldn't be reached, so this is the information from 14:02. Retrying at 14:13.",
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    expect(within(widget).getByRole('link', { name: 'Daily standup' })).toBeInTheDocument();
+  });
+
+  test('when Unavailable, says when it will try again', async () => {
+    stubApi({ '/api/calendar': { state: 'unavailable', nextRetryAt: '2026-12-21T14:13:00+07:00' } });
+
+    const widget = openCalendarPage();
+
+    expect(
+      await within(widget).findByText('No calendar information has arrived since the Dashboard started. Retrying at 14:13.'),
+    ).toBeInTheDocument();
+  });
 });

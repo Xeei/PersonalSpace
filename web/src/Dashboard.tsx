@@ -1,10 +1,19 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { CalendarWidget } from './CalendarWidget';
+import { AutoRefresh } from './refresh';
 import { Sidebar } from './Sidebar';
 
-/** The whole Dashboard: the sidebar and the page for the current address. */
+/** The whole Dashboard: the sidebar and the page for the current address, refreshed every 5 minutes. */
 export function Dashboard() {
+  return (
+    <AutoRefresh>
+      <DashboardLayout />
+    </AutoRefresh>
+  );
+}
+
+function DashboardLayout() {
   return (
     <div className="dashboard">
       <aside className="dashboard-sidebar">

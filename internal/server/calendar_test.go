@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -29,13 +30,31 @@ func at(hour, minute int) time.Time {
 }
 
 // fakeCalendar is a calendar.Source that returns canned events from the asked-for
-// calendars and window, as Google does, or an error.
+// calendars and window, as Google does, or an error. It counts its calls, so
+// tests can see when the Dashboard went to Google.
 type fakeCalendar struct {
+	mu     sync.Mutex
 	events []calendar.Event
 	err    error
+	calls  int
+}
+
+func (f *fakeCalendar) set(events []calendar.Event, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events, f.err = events, err
+}
+
+func (f *fakeCalendar) callCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
 }
 
 func (f *fakeCalendar) Events(_ context.Context, calendarIDs []string, from, to time.Time) ([]calendar.Event, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
 	if f.err != nil {
 		return nil, f.err
 	}
