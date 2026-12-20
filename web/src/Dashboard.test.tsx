@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { Dashboard } from './Dashboard';
+import { stubApi } from './test/api';
 
 function renderDashboard(path = '/') {
   render(
@@ -29,6 +30,10 @@ function expectCurrentPage(name: 'Overview' | 'Calendar' | 'GitHub') {
 }
 
 describe('Dashboard', () => {
+  beforeEach(() => {
+    stubApi();
+  });
+
   test('opens on the Overview', () => {
     renderDashboard('/');
 

@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/Xeei/PersonalSpace/internal/config"
+	"github.com/Xeei/PersonalSpace/internal/googlecal"
+	"github.com/Xeei/PersonalSpace/internal/secrets"
 	"github.com/Xeei/PersonalSpace/internal/server"
 	"github.com/Xeei/PersonalSpace/internal/webui"
 )
@@ -21,7 +23,8 @@ import (
 const usage = `Usage: personalspace <command> [flags]
 
 Commands:
-  serve    Run the Dashboard in the foreground
+  serve        Run the Dashboard in the foreground
+  auth google  Sign in to Google once so the Dashboard can read your calendars
 
 Run "personalspace <command> -h" for a command's flags.
 `
@@ -41,6 +44,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 	switch args[0] {
 	case "serve":
 		return serve(args[1:], stdout, stderr)
+	case "auth":
+		if len(args) < 2 || args[1] != "google" {
+			fmt.Fprint(stderr, usage)
+			return errors.New(`"auth" needs a Source: personalspace auth google`)
+		}
+		return authGoogle(args[2:], stdout, stderr)
 	case "-h", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return nil
@@ -72,7 +81,12 @@ func serve(args []string, stdout, stderr io.Writer) error {
 	}
 
 	srv := &http.Server{
-		Handler:           server.New(webui.FS()),
+		Handler: server.New(server.Options{
+			Frontend:    webui.FS(),
+			Calendar:    &googlecal.Source{Store: secrets.Keychain{}},
+			CalendarIDs: cfg.Calendar.IDs,
+			Now:         time.Now,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

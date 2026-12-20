@@ -16,13 +16,24 @@ const DefaultPort = 8765
 
 // Config is the owner's settings.
 type Config struct {
-	Port int `toml:"port"`
+	Port     int      `toml:"port"`
+	Calendar Calendar `toml:"calendar"`
+}
+
+// Calendar holds the Calendar Widget's settings.
+type Calendar struct {
+	// IDs are the Google calendars to show; "primary" is the owner's own.
+	IDs []string `toml:"ids"`
+}
+
+func defaults() Config {
+	return Config{Port: DefaultPort, Calendar: Calendar{IDs: []string{"primary"}}}
 }
 
 // Load reads the config file at path. A missing file gives the defaults; a file
 // that can't be read or holds bad values is an error that names the file.
 func Load(path string) (Config, error) {
-	cfg := Config{Port: DefaultPort}
+	cfg := defaults()
 
 	if _, err := toml.DecodeFile(path, &cfg); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -32,6 +43,9 @@ func Load(path string) (Config, error) {
 	}
 	if cfg.Port < 1 || cfg.Port > 65535 {
 		return Config{}, fmt.Errorf("config file %s: port %d is not between 1 and 65535", path, cfg.Port)
+	}
+	if len(cfg.Calendar.IDs) == 0 {
+		return Config{}, fmt.Errorf("config file %s: calendar ids is empty; list at least one calendar, such as \"primary\"", path)
 	}
 	return cfg, nil
 }

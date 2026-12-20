@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -9,40 +8,47 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
+	"github.com/Xeei/PersonalSpace/internal/calendar"
 	"github.com/Xeei/PersonalSpace/internal/server"
 )
 
+// serverDeps are the fakes a test hands the server; zero values get harmless defaults.
+type serverDeps struct {
+	calendar    calendar.Source
+	calendarIDs []string
+	now         time.Time
+}
+
 // startServer runs the real Dashboard server in memory with a fake built frontend.
 func startServer(t *testing.T) *httptest.Server {
+	return startServerWith(t, serverDeps{})
+}
+
+func startServerWith(t *testing.T, deps serverDeps) *httptest.Server {
 	t.Helper()
 	frontend := fstest.MapFS{
 		"index.html":      {Data: []byte("<!doctype html><title>PersonalSpace</title>")},
 		"assets/app-1.js": {Data: []byte("console.log('app')")},
 	}
-	srv := httptest.NewServer(server.New(frontend))
+	if deps.calendar == nil {
+		deps.calendar = &fakeCalendar{}
+	}
+	if deps.calendarIDs == nil {
+		deps.calendarIDs = []string{"primary"}
+	}
+	if deps.now.IsZero() {
+		deps.now = at(14, 12)
+	}
+	srv := httptest.NewServer(server.New(server.Options{
+		Frontend:    frontend,
+		Calendar:    deps.calendar,
+		CalendarIDs: deps.calendarIDs,
+		Now:         func() time.Time { return deps.now },
+	}))
 	t.Cleanup(srv.Close)
 	return srv
-}
-
-func TestHealthEndpointReportsOK(t *testing.T) {
-	srv := startServer(t)
-
-	res, raw := get(t, srv.URL+"/api/health")
-
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", res.StatusCode)
-	}
-	if ct := res.Header.Get("Content-Type"); ct != "application/json" {
-		t.Errorf("Content-Type = %q, want application/json", ct)
-	}
-	var body map[string]string
-	if err := json.Unmarshal([]byte(raw), &body); err != nil {
-		t.Fatal(err)
-	}
-	if body["status"] != "ok" {
-		t.Errorf("status field = %q, want ok", body["status"])
-	}
 }
 
 func get(t *testing.T, url string) (*http.Response, string) {
@@ -117,7 +123,7 @@ func TestUnknownAPIPathIsJSONNotFound(t *testing.T) {
 func TestDashboardIsReadOnly(t *testing.T) {
 	srv := startServer(t)
 
-	for _, path := range []string{"/", "/calendar", "/api/health"} {
+	for _, path := range []string{"/", "/calendar", "/api/calendar"} {
 		t.Run(path, func(t *testing.T) {
 			res, err := http.Post(srv.URL+path, "text/plain", strings.NewReader("x"))
 			if err != nil {

@@ -10,19 +10,31 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/Xeei/PersonalSpace/internal/calendar"
 )
 
-// New returns the Dashboard's HTTP handler. frontend holds the built frontend,
-// with index.html at its root.
-func New(frontend fs.FS) http.Handler {
+// Options are what the Dashboard's server is built from.
+type Options struct {
+	// Frontend holds the built frontend, with index.html at its root.
+	Frontend fs.FS
+	// Calendar is the Calendar Widget's Source.
+	Calendar calendar.Source
+	// CalendarIDs are the Google calendars the owner chose to show.
+	CalendarIDs []string
+	// Now tells the current time; tests pass a fake clock.
+	Now func() time.Time
+}
+
+// New returns the Dashboard's HTTP handler.
+func New(opts Options) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-	})
+	mux.Handle("GET /api/calendar", calendarHandler(opts))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
-	mux.Handle("/", frontendHandler(frontend))
+	mux.Handle("/", frontendHandler(opts.Frontend))
 	return readOnly(mux)
 }
 

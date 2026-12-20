@@ -10,7 +10,7 @@ Toolchain: Go 1.25, Node 22 (npm). Run from the repo root.
 - `make test`: every Go and frontend test (`make test-go`, `make test-web` for one side)
 - `make lint`: `go vet`, `gofmt` check and TypeScript typecheck
 - Development, in two terminals: `make dev-server` (Go server on the configured port) and `make dev-web` (Vite dev server with instant reload; forwards `/api` to the Go server; set `PERSONALSPACE_PORT` if the config's port isn't 8765)
-- One Go test: `go test ./internal/server -run TestHealthEndpointReportsOK`
+- One Go test: `go test ./internal/server -run TestCalendarDayWithNoEventsIsEmpty`
 - One frontend test: `npm --prefix web test -- src/Dashboard.test.tsx -t "opens on the Overview"`
 
 Always scope Go commands to `./cmd/... ./internal/...`, never `./...`: that would walk `web/node_modules`.
@@ -19,20 +19,23 @@ Always scope Go commands to `./cmd/... ./internal/...`, never `./...`: that woul
 
 The spec is issue #1; vocabulary is in `GLOSSARY.md`.
 
-- `cmd/personalspace`: the CLI (`serve`). Loads config, opens the listener, serves until interrupted.
-- `internal/config`: reads `~/.config/personalspace/config.toml` (TOML, never secrets). Missing file gives defaults (port 8765); a bad one is an error naming the file.
-- `internal/server`: the HTTP handler. Read-only (GET/HEAD only), JSON API under `/api/`, and the built frontend for everything else, with page routes falling back to `index.html`. `Listen` binds `127.0.0.1` only (ADR 0001).
+- `cmd/personalspace`: the CLI. `serve` loads config, opens the listener and serves until interrupted; `auth google [--client-file <path>]` stores the OAuth client and runs the browser sign-in.
+- `internal/config`: reads `~/.config/personalspace/config.toml` (TOML, never secrets). Holds `port` and `[calendar] ids`. Missing file gives defaults (port 8765, calendar `primary`); a bad one is an error naming the file.
+- `internal/server`: the HTTP handler. Read-only (GET/HEAD only), JSON API under `/api/`, and the built frontend for everything else, with page routes falling back to `index.html`. `Listen` binds `127.0.0.1` only (ADR 0001). Each Widget endpoint (`GET /api/calendar`) returns the common envelope (`state`, `fetchedAt`, `data`, `problem`) from #1.
+- `internal/calendar`: the Calendar Widget. The `Source` interface (the seam for fakes), `ErrNotSetUp`, and the logic that builds the Widget's view from raw events and the injected current time.
+- `internal/googlecal`: Google Calendar. Client-file parsing, the loopback OAuth sign-in (PKCE, `calendar.readonly`), and `Source`, the thin real adapter over the Calendar REST API. It reads credentials from Keychain on every call, so a sign-in takes effect without a restart.
+- `internal/secrets`: the secret store over macOS Keychain (service `personalspace`). Secrets never go in files.
 - `internal/webui`: `go:embed` of the built frontend. Without a build it serves a page saying to run `make build`.
-- `web/`: Vite + React + TypeScript. `Dashboard` holds the sidebar and the routes (`/` Overview, `/calendar`, `/github`); `main.tsx` wraps it in a `BrowserRouter`. Colours and type follow the Claude Design linked from #1, light/dark from the system setting; fonts are bundled through `@fontsource`.
+- `web/`: Vite + React + TypeScript. `Dashboard` holds the sidebar and the routes (`/` Overview, `/calendar`, `/github`); `main.tsx` wraps it in a `BrowserRouter`. Each Widget fetches its own endpoint through `useWidget` (`src/api.ts` holds the envelope types). Colours and type follow the Claude Design linked from #1, light/dark from the system setting; fonts are bundled through `@fontsource`.
 
 ## Tests
 
 Two seams, as agreed in #1:
 
-- Seam 1, the Go HTTP API: `internal/server` tests start the real handler in memory (`httptest`) with a fake frontend `fs.FS` and call endpoints. Later, fake Sources and a fake clock plug in here.
-- Seam 2, the Dashboard in the browser: Vitest + Testing Library render `<Dashboard />` in a `MemoryRouter` (jsdom).
+- Seam 1, the Go HTTP API: `internal/server` tests start the real handler in memory (`httptest`) with a fake frontend `fs.FS`, fake Sources and a fake clock, and call endpoints. They never call Google.
+- Seam 2, the Dashboard in the browser: Vitest + Testing Library render `<Dashboard />` in a `MemoryRouter` (jsdom), with the API replaced by canned envelopes (`stubApi` in `web/src/test/api.ts`). Tests run in the Asia/Bangkok time zone.
 
-`internal/config` also has its own tests for the config file.
+`internal/config` and `internal/googlecal` (client-file parsing) also have their own small tests. Not tested automatically, by design: the real Google adapter, Keychain, and the OAuth browser flow.
 
 ## Agent skills
 

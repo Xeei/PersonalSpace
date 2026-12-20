@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
+import { CalendarWidget } from './CalendarWidget';
 import { Sidebar } from './Sidebar';
 
 /** The whole Dashboard: the sidebar and the page for the current address. */
@@ -10,7 +12,16 @@ export function Dashboard() {
       </aside>
       <Routes>
         <Route path="/" element={<Page name="Overview" eyebrow="Overview" title={todayLabel()} />} />
-        <Route path="/calendar" element={<Page name="Calendar" eyebrow={todayLabel()} title="Calendar" />} />
+        <Route
+          path="/calendar"
+          element={
+            <Page name="Calendar" eyebrow={todayLabel()} title="Calendar">
+              <div className="page-widget">
+                <CalendarWidget />
+              </div>
+            </Page>
+          }
+        />
         <Route path="/github" element={<Page name="GitHub" eyebrow={todayLabel()} title="GitHub" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
@@ -18,13 +29,14 @@ export function Dashboard() {
   );
 }
 
-function Page(props: { name: string; eyebrow: string; title: string }) {
+function Page(props: { name: string; eyebrow: string; title: string; children?: ReactNode }) {
   return (
     <main className="page" aria-label={props.name}>
       <header className="page-header">
         <p className="page-eyebrow">{props.eyebrow}</p>
         <h1 className="page-title">{props.title}</h1>
       </header>
+      {props.children}
     </main>
   );
 }
