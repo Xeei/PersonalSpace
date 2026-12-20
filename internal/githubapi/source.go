@@ -3,11 +3,13 @@
 package githubapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"path"
@@ -60,7 +62,7 @@ func (s *Source) Lists(ctx context.Context) (github.Lists, error) {
 	if lists.ReviewRequests, err = c.search(ctx, "is:pr is:open review-requested:@me"+scope); err != nil {
 		return github.Lists{}, err
 	}
-	if lists.AssignedIssues, err = c.search(ctx, "is:issue is:open assignee:@me"+scope); err != nil {
+	if lists.AssignedIssues, err = c.assignedIssues(ctx, "is:issue is:open assignee:@me"+scope); err != nil {
 		return github.Lists{}, err
 	}
 	mine, err := c.search(ctx, "is:pr is:open author:@me"+scope)
@@ -158,11 +160,127 @@ func (c client) ciResults(ctx context.Context, owner string, pr github.Issue) (g
 	return out, nil
 }
 
-// get calls a GitHub API path and decodes its JSON answer into v.
+// assignedIssuesQuery finds issues with the Status of each project item they
+// have. The REST API has no project fields, so this one call uses GraphQL.
+const assignedIssuesQuery = `query($q: String!) {
+  search(query: $q, type: ISSUE, first: 100) {
+    nodes {
+      ... on Issue {
+        number
+        title
+        url
+        updatedAt
+        repository { name }
+        projectItems(first: 20) {
+          nodes {
+            project { title }
+            status: fieldValueByName(name: "Status") {
+              ... on ProjectV2ItemFieldSingleSelectValue { name }
+            }
+          }
+        }
+      }
+    }
+  }
+}`
+
+// assignedIssues lists the issues matching q, up to 100, with their project
+// statuses. Fine-grained tokens can read organization projects with the
+// Projects permission but never projects owned by a user account; GitHub
+// answers those parts with errors next to the data, so the issues still show,
+// without the statuses it refused.
+func (c client) assignedIssues(ctx context.Context, q string) ([]github.AssignedIssue, error) {
+	var res struct {
+		Data struct {
+			Search *struct {
+				Nodes []*struct {
+					Number     int       `json:"number"`
+					Title      string    `json:"title"`
+					URL        string    `json:"url"`
+					UpdatedAt  time.Time `json:"updatedAt"`
+					Repository struct {
+						Name string `json:"name"`
+					} `json:"repository"`
+					ProjectItems struct {
+						Nodes []*struct {
+							Project *struct {
+								Title string `json:"title"`
+							} `json:"project"`
+							Status *struct {
+								Name string `json:"name"`
+							} `json:"status"`
+						} `json:"nodes"`
+					} `json:"projectItems"`
+				} `json:"nodes"`
+			} `json:"search"`
+		} `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	// GraphQL search has no sort argument: the qualifier keeps the 100 most
+	// recently updated, as the REST search does.
+	body := map[string]any{"query": assignedIssuesQuery, "variables": map[string]string{"q": q + " sort:updated-desc"}}
+	if err := c.do(ctx, http.MethodPost, "/graphql", body, &res); err != nil {
+		return nil, fmt.Errorf("searching %q: %w", q, err)
+	}
+	if res.Data.Search == nil {
+		return nil, fmt.Errorf("searching %q: GitHub GraphQL answered %v", q, res.Errors)
+	}
+	for _, e := range res.Errors {
+		// Typically a project the token can't read; the issues still show.
+		log.Printf("github: GraphQL search %q answered with an error next to its data: %s", q, e.Message)
+	}
+
+	issues := make([]github.AssignedIssue, 0, len(res.Data.Search.Nodes))
+	for _, n := range res.Data.Search.Nodes {
+		if n == nil {
+			continue // an issue GitHub answered with an error instead
+		}
+		is := github.AssignedIssue{Issue: github.Issue{
+			Repository: n.Repository.Name,
+			Number:     n.Number,
+			Title:      n.Title,
+			Link:       n.URL,
+			UpdatedAt:  n.UpdatedAt,
+		}}
+		for _, item := range n.ProjectItems.Nodes {
+			if item == nil || item.Project == nil {
+				continue // a project the token can't read comes back empty
+			}
+			p := github.ProjectItem{Project: item.Project.Title}
+			if item.Status != nil {
+				p.Status = item.Status.Name
+			}
+			is.Projects = append(is.Projects, p)
+		}
+		issues = append(issues, is)
+	}
+	return issues, nil
+}
+
+// get calls a GitHub REST API path and decodes its JSON answer into v.
 func (c client) get(ctx context.Context, apiPath string, v any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL+apiPath, nil)
+	return c.do(ctx, http.MethodGet, apiPath, nil, v)
+}
+
+// do calls the GitHub API, sending body as JSON when it isn't nil, and decodes
+// the JSON answer into v. Only GraphQL queries are POSTed: nothing here writes.
+func (c client) do(ctx context.Context, method, apiPath string, body, v any) error {
+	var reqBody io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		reqBody = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, apiURL+apiPath, reqBody)
 	if err != nil {
 		return err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Authorization", "Bearer "+c.token)

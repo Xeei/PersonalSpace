@@ -47,6 +47,7 @@ Each owner in `[github] owners` needs its own token, because a fine-grained toke
   - **Commit statuses**: CI results that report as commit statuses
   - **Actions**: GitHub Actions workflow runs on your pull requests
   - **Metadata**: selected automatically
+- **Organization permissions** (organization tokens only): **Projects**, **Read-only**, for the Status tag on assigned issues.
 - No account permissions.
 
 An organization that requires approval for fine-grained tokens has to approve it before it works. As an organization admin, approve it under the organization's **Settings → Personal access tokens → Pending requests**.
@@ -58,5 +59,7 @@ bin/personalspace auth github --owner <owner>
 ```
 
 It asks for the token with hidden input, so the token never appears on screen or in shell history, and stores it in Keychain. The running Dashboard picks it up within a minute. To replace a token, run the command again.
+
+Assigned issues show their **Status** from each GitHub Project they're in. Fine-grained tokens can't read projects owned by a user account, so issues tracked only in personal projects show no Status tag. Without the Projects permission, issues show no tag and `serve` logs GitHub's error.
 
 CI status covers commit statuses and GitHub Actions: a failed, timed-out or cancelled run counts as failing, a skipped one doesn't. Fine-grained tokens can't read check runs from other CI apps, so a pull request checked only by such an app shows **No checks**. If GitHub refuses a token (expired or revoked), the Widget says so and names the command to store a new one.

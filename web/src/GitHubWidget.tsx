@@ -1,5 +1,5 @@
-import { useId } from 'react';
-import type { CIStatus, GitHubData, GitHubItem } from './api';
+import { useId, type ReactNode } from 'react';
+import type { CIStatus, GitHubData, GitHubIssue, GitHubItem, GitHubPullRequest, Role } from './api';
 import { GitHubIcon, iconProps, RetryIcon } from './icons';
 import { formatAge, formatDateTime } from './time';
 import { useWidget, type WidgetResult } from './useWidget';
@@ -61,26 +61,25 @@ function GitHubBody({ result }: { result: WidgetResult<GitHubData> }) {
         <StaleBanner source="GitHub" fetchedAt={envelope.fetchedAt} nextRetryAt={envelope.nextRetryAt} />
       )}
       <div className="github-lists">
-        <ItemList title="Review requested" items={data.reviewRequests} />
-        <ItemList title="My pull requests" items={data.myPullRequests} />
-        <ItemList title="Assigned to me" items={data.assignedIssues} />
+        <ItemList title="Pull requests" items={data.pullRequests} tags={pullRequestTags} />
+        <ItemList title="Issues assigned to me" items={data.assignedIssues} tags={issueTags} />
       </div>
     </>
   );
 }
 
-function ItemList({ title, items }: { title: string; items: GitHubItem[] }) {
+function ItemList<T extends GitHubItem>(props: { title: string; items: T[]; tags: (item: T) => ReactNode }) {
   const headingId = useId();
   return (
     <section className="github-list" aria-labelledby={headingId}>
       <div className="github-list-header">
         <h3 id={headingId} className="widget-section-title">
-          {title}
+          {props.title}
         </h3>
-        <span className="count-chip">{items.length}</span>
+        <span className="count-chip">{props.items.length}</span>
       </div>
       <ul className="github-items">
-        {items.map((item) => (
+        {props.items.map((item) => (
           <li key={item.link}>
             <a className="github-item" href={item.link}>
               <span className="github-item-text">
@@ -89,7 +88,7 @@ function ItemList({ title, items }: { title: string; items: GitHubItem[] }) {
                 </span>
                 <span className="github-item-title">{item.title}</span>
               </span>
-              {item.ciStatus && <CIBadge status={item.ciStatus} />}
+              <span className="github-item-tags">{props.tags(item)}</span>
               <time className="github-item-age" dateTime={item.updatedAt} title={`Updated ${formatDateTime(item.updatedAt)}`}>
                 {formatAge(item.updatedAt)}
               </time>
@@ -99,6 +98,32 @@ function ItemList({ title, items }: { title: string; items: GitHubItem[] }) {
       </ul>
     </section>
   );
+}
+
+const roleLabels: Record<Role, string> = {
+  review: 'Review',
+  mine: 'Mine',
+};
+
+/** Why a pull request is here, and for mine, its CI status. */
+function pullRequestTags(pr: GitHubPullRequest) {
+  return (
+    <>
+      <span className="tag">{roleLabels[pr.role]}</span>
+      {pr.ciStatus && <CIBadge status={pr.ciStatus} />}
+    </>
+  );
+}
+
+/** An issue's Status in each project, named by project when it's in several. */
+function issueTags(issue: GitHubIssue) {
+  const several = issue.projectStatuses.length > 1;
+  return issue.projectStatuses.map(({ project, status }, i) => (
+    // Two projects can share a title, so the position keeps keys apart.
+    <span key={`${i}-${project}`} className="tag tag-status">
+      {several ? `${project}: ${status}` : status}
+    </span>
+  ));
 }
 
 const ciLabels: Record<CIStatus, string> = {

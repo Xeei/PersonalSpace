@@ -69,7 +69,8 @@ export function Sidebar() {
 /** How many pull requests wait for my review, from the GitHub Widget's endpoint. */
 function useReviewCount(): number {
   const result = useWidget<GitHubData>('/api/github');
-  return result.status === 'done' ? (result.envelope.data?.reviewRequests.length ?? 0) : 0;
+  const prs = result.status === 'done' ? (result.envelope.data?.pullRequests ?? []) : [];
+  return prs.filter((pr) => pr.role === 'review').length;
 }
 
 function OverviewIcon() {

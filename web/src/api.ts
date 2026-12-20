@@ -37,12 +37,23 @@ export type GitHubItem = {
   title: string;
   link: string;
   updatedAt: string;
+};
+
+/** Why a pull request is in the GitHub Widget: my review is requested, or it's mine. */
+export type Role = 'review' | 'mine';
+
+export type GitHubPullRequest = GitHubItem & {
+  role: Role;
   /** Set on my own pull requests only. */
   ciStatus?: CIStatus;
 };
 
+export type GitHubIssue = GitHubItem & {
+  /** The issue's Status in each GitHub Project the token can read; empty when none. */
+  projectStatuses: { project: string; status: string }[];
+};
+
 export type GitHubData = {
-  reviewRequests: GitHubItem[];
-  myPullRequests: GitHubItem[];
-  assignedIssues: GitHubItem[];
+  pullRequests: GitHubPullRequest[];
+  assignedIssues: GitHubIssue[];
 };
