@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -55,8 +56,7 @@ type githubEnvelope struct {
 }
 
 type githubData struct {
-	ReviewRequests []githubItem `json:"reviewRequests"`
-	MyPullRequests []githubItem `json:"myPullRequests"`
+	PullRequests   []githubItem `json:"pullRequests"`
 	AssignedIssues []githubItem `json:"assignedIssues"`
 }
 
@@ -67,7 +67,16 @@ type githubItem struct {
 	Title      string    `json:"title"`
 	Link       string    `json:"link"`
 	UpdatedAt  time.Time `json:"updatedAt"`
-	CIStatus   *string   `json:"ciStatus"`
+	// Pull requests only.
+	Role     *string `json:"role"`
+	CIStatus *string `json:"ciStatus"`
+	// Issues only.
+	ProjectStatuses *[]projectStatus `json:"projectStatuses"`
+}
+
+type projectStatus struct {
+	Project string `json:"project"`
+	Status  string `json:"status"`
 }
 
 func getGitHub(t *testing.T, url string) githubEnvelope {
@@ -94,6 +103,16 @@ func issue(repo string, number int, title string, updated time.Time) github.Issu
 	}
 }
 
+// assigned is an issue assigned to me, on the given project items.
+func assigned(is github.Issue, projects ...github.ProjectItem) github.AssignedIssue {
+	return github.AssignedIssue{Issue: is, Projects: projects}
+}
+
+// mine is one of my pull requests, with no CI results.
+func mine(is github.Issue) github.PullRequest {
+	return github.PullRequest{Issue: is}
+}
+
 func itemTitles(items []githubItem) []string {
 	var out []string
 	for _, it := range items {
@@ -102,17 +121,19 @@ func itemTitles(items []githubItem) []string {
 	return out
 }
 
-func TestGitHubMergesEachListAcrossOwnersByLastUpdate(t *testing.T) {
+func TestPullRequestsMergeReviewRequestsAndMineAcrossOwnersByLastUpdate(t *testing.T) {
 	personal := &fakeGitHub{lists: github.Lists{
 		ReviewRequests: []github.Issue{issue("spotify-gadget-api", 17, "Cache now-playing", at(9, 0))},
-		AssignedIssues: []github.Issue{issue("personalspace", 2, "Design the Dashboard", at(12, 0))},
+		MyPullRequests: []github.PullRequest{mine(issue("personalspace", 3, "Server skeleton", at(14, 0)))},
+		AssignedIssues: []github.AssignedIssue{assigned(issue("personalspace", 2, "Design the Dashboard", at(12, 0)))},
 	}}
 	team := &fakeGitHub{lists: github.Lists{
 		ReviewRequests: []github.Issue{
 			issue("billing-service", 482, "Add idempotency keys", at(13, 0)),
 			issue("web-app", 1290, "Move the settings page", at(8, 0)),
 		},
-		AssignedIssues: []github.Issue{issue("billing-service", 455, "Refund emails sent twice", at(10, 0))},
+		MyPullRequests: []github.PullRequest{mine(issue("web-app", 1284, "Fix time zone offset", at(11, 0)))},
+		AssignedIssues: []github.AssignedIssue{assigned(issue("billing-service", 455, "Refund emails sent twice", at(10, 0)))},
 	}}
 	srv := startServerWith(t, serverDeps{github: []github.Owner{
 		{Name: "xeei", Source: personal},
@@ -127,12 +148,19 @@ func TestGitHubMergesEachListAcrossOwnersByLastUpdate(t *testing.T) {
 	if !env.FetchedAt.Equal(at(14, 12)) {
 		t.Errorf("fetchedAt = %v, want 14:12", env.FetchedAt)
 	}
-	assertTitles(t, "reviewRequests", env.Data.ReviewRequests,
-		"Add idempotency keys", "Cache now-playing", "Move the settings page")
+	assertTitles(t, "pullRequests", env.Data.PullRequests,
+		"Server skeleton", "Add idempotency keys", "Fix time zone offset", "Cache now-playing", "Move the settings page")
+	var roles []string
+	for _, pr := range env.Data.PullRequests {
+		roles = append(roles, deref(pr.Role))
+	}
+	if want := []string{"mine", "review", "mine", "review", "review"}; !slices.Equal(roles, want) {
+		t.Errorf("roles = %q, want %q", roles, want)
+	}
 	assertTitles(t, "assignedIssues", env.Data.AssignedIssues,
 		"Design the Dashboard", "Refund emails sent twice")
 
-	first := env.Data.ReviewRequests[0]
+	review := env.Data.PullRequests[1]
 	want := githubItem{
 		Owner:      "team",
 		Repository: "billing-service",
@@ -141,12 +169,56 @@ func TestGitHubMergesEachListAcrossOwnersByLastUpdate(t *testing.T) {
 		Link:       "https://github.com/billing-service/pull/Add idempotency keys",
 		UpdatedAt:  at(13, 0),
 	}
-	if first.Owner != want.Owner || first.Repository != want.Repository || first.Number != want.Number ||
-		first.Link != want.Link || !first.UpdatedAt.Equal(want.UpdatedAt) {
-		t.Errorf("first review request = %+v, want %+v", first, want)
+	if review.Owner != want.Owner || review.Repository != want.Repository || review.Number != want.Number ||
+		review.Link != want.Link || !review.UpdatedAt.Equal(want.UpdatedAt) {
+		t.Errorf("review request = %+v, want %+v", review, want)
 	}
-	if first.CIStatus != nil {
-		t.Errorf("review request ciStatus = %q, want none: only my pull requests carry CI", *first.CIStatus)
+	if review.CIStatus != nil {
+		t.Errorf("review request ciStatus = %q, want none: only my pull requests carry CI", *review.CIStatus)
+	}
+	if myPR := env.Data.PullRequests[0]; myPR.CIStatus == nil || *myPR.CIStatus != "none" {
+		t.Errorf("my pull request ciStatus = %s, want none", deref(myPR.CIStatus))
+	}
+}
+
+func TestAssignedIssuesCarryTheirProjectStatus(t *testing.T) {
+	cases := []struct {
+		name     string
+		projects []github.ProjectItem
+		want     []projectStatus
+	}{
+		{"in no project", nil, []projectStatus{}},
+		{"in one project", []github.ProjectItem{{Project: "Sprint board", Status: "In Progress"}},
+			[]projectStatus{{"Sprint board", "In Progress"}}},
+		{"in several projects", []github.ProjectItem{
+			{Project: "Sprint board", Status: "In Progress"},
+			{Project: "Roadmap", Status: "Q1"},
+		}, []projectStatus{{"Sprint board", "In Progress"}, {"Roadmap", "Q1"}}},
+		{"in a project without a status", []github.ProjectItem{
+			{Project: "Inbox", Status: ""},
+			{Project: "Sprint board", Status: "Todo"},
+		}, []projectStatus{{"Sprint board", "Todo"}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := &fakeGitHub{lists: github.Lists{AssignedIssues: []github.AssignedIssue{
+				assigned(issue("billing-service", 455, "Refund emails sent twice", at(10, 0)), c.projects...),
+			}}}
+			srv := startServerWith(t, serverDeps{github: []github.Owner{{Name: "team", Source: src}}})
+
+			env := getGitHub(t, srv.URL)
+
+			if len(env.Data.AssignedIssues) != 1 {
+				t.Fatalf("assignedIssues = %+v, want one", env.Data.AssignedIssues)
+			}
+			got := env.Data.AssignedIssues[0].ProjectStatuses
+			if got == nil {
+				t.Fatalf("projectStatuses absent, want %v", c.want)
+			}
+			if !slices.Equal(*got, c.want) {
+				t.Errorf("projectStatuses = %v, want %v", *got, c.want)
+			}
+		})
 	}
 }
 
@@ -199,17 +271,17 @@ func TestMyPullRequestsCarryTheCombinedCIStatusOfTheirChecks(t *testing.T) {
 
 			env := getGitHub(t, srv.URL)
 
-			if len(env.Data.MyPullRequests) != 1 {
-				t.Fatalf("myPullRequests = %+v, want one", env.Data.MyPullRequests)
+			if len(env.Data.PullRequests) != 1 {
+				t.Fatalf("pullRequests = %+v, want one", env.Data.PullRequests)
 			}
-			if got := env.Data.MyPullRequests[0].CIStatus; got == nil || *got != c.want {
+			if got := env.Data.PullRequests[0].CIStatus; got == nil || *got != c.want {
 				t.Errorf("ciStatus = %s, want %q", deref(got), c.want)
 			}
 		})
 	}
 }
 
-func TestGitHubWithAllThreeListsEmptyIsEmpty(t *testing.T) {
+func TestGitHubWithBothListsEmptyIsEmpty(t *testing.T) {
 	srv := startServerWith(t, serverDeps{github: []github.Owner{
 		{Name: "xeei", Source: &fakeGitHub{}},
 		{Name: "team", Source: &fakeGitHub{}},
@@ -227,15 +299,14 @@ func TestGitHubWithAllThreeListsEmptyIsEmpty(t *testing.T) {
 	if env.State != "empty" {
 		t.Errorf("state = %q, want empty", env.State)
 	}
-	if !strings.Contains(body, `"reviewRequests":[]`) || !strings.Contains(body, `"myPullRequests":[]`) ||
-		!strings.Contains(body, `"assignedIssues":[]`) {
-		t.Errorf("body = %s, want three empty lists", body)
+	if !strings.Contains(body, `"pullRequests":[]`) || !strings.Contains(body, `"assignedIssues":[]`) {
+		t.Errorf("body = %s, want both lists empty", body)
 	}
 }
 
 func TestOwnerWithoutATokenIsAProblemNamingThatOwner(t *testing.T) {
 	personal := &fakeGitHub{lists: github.Lists{
-		AssignedIssues: []github.Issue{issue("personalspace", 2, "Design the Dashboard", at(12, 0))},
+		AssignedIssues: []github.AssignedIssue{assigned(issue("personalspace", 2, "Design the Dashboard", at(12, 0)))},
 	}}
 	team := &fakeGitHub{err: fmt.Errorf("keychain: %w", github.ErrNotSetUp)}
 	srv := startServerWith(t, serverDeps{github: []github.Owner{
@@ -276,7 +347,7 @@ var errGitHubDown = errors.New("github: 502 bad gateway")
 
 func TestGitHubGoesStaleThenRecoversThroughFreshness(t *testing.T) {
 	personal := &fakeGitHub{lists: github.Lists{
-		AssignedIssues: []github.Issue{issue("personalspace", 2, "Design the Dashboard", at(12, 0))},
+		AssignedIssues: []github.AssignedIssue{assigned(issue("personalspace", 2, "Design the Dashboard", at(12, 0)))},
 	}}
 	team := &fakeGitHub{}
 	clock := &fakeClock{now: at(14, 2)}
@@ -345,7 +416,7 @@ func TestOneWidgetsFailingSourceDoesNotAffectTheOther(t *testing.T) {
 		srv := startServerWith(t, serverDeps{
 			calendar: &fakeCalendar{err: errGoogleDown},
 			github: []github.Owner{{Name: "xeei", Source: &fakeGitHub{lists: github.Lists{
-				AssignedIssues: []github.Issue{issue("personalspace", 2, "Design the Dashboard", at(12, 0))},
+				AssignedIssues: []github.AssignedIssue{assigned(issue("personalspace", 2, "Design the Dashboard", at(12, 0)))},
 			}}}},
 		})
 

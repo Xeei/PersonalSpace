@@ -35,7 +35,22 @@ type Lists struct {
 	// MyPullRequests are the owner's own open pull requests.
 	MyPullRequests []PullRequest
 	// AssignedIssues are open issues assigned to the owner.
-	AssignedIssues []Issue
+	AssignedIssues []AssignedIssue
+}
+
+// AssignedIssue is an issue assigned to the owner, with the project items it
+// has in the GitHub Projects the token can read.
+type AssignedIssue struct {
+	Issue
+	Projects []ProjectItem
+}
+
+// ProjectItem is an issue's place in one GitHub Project, as GitHub reports it.
+type ProjectItem struct {
+	// Project is the project's title.
+	Project string
+	// Status is the item's Status field, or empty when it has none.
+	Status string
 }
 
 // Issue is an issue or pull request as GitHub lists it.
@@ -72,15 +87,15 @@ type OwnerLists struct {
 	Lists Lists
 }
 
-// View is the GitHub Widget's view: each list merged across owners, most
+// View is the GitHub Widget's view, each list merged across owners, most
 // recently updated first.
 type View struct {
-	ReviewRequests []Item `json:"reviewRequests"`
-	MyPullRequests []Item `json:"myPullRequests"`
-	AssignedIssues []Item `json:"assignedIssues"`
+	// PullRequests are review requests and my own pull requests together.
+	PullRequests   []PullRequestItem `json:"pullRequests"`
+	AssignedIssues []IssueItem       `json:"assignedIssues"`
 }
 
-// Item is one issue or pull request in the Widget.
+// Item is what every issue and pull request in the Widget has.
 type Item struct {
 	Owner      string    `json:"owner"`
 	Repository string    `json:"repository"`
@@ -88,8 +103,36 @@ type Item struct {
 	Title      string    `json:"title"`
 	Link       string    `json:"link"`
 	UpdatedAt  time.Time `json:"updatedAt"`
-	// CIStatus is set on the owner's own pull requests only.
+}
+
+// PullRequestItem is a pull request in the Widget, tagged with why it's there.
+type PullRequestItem struct {
+	Item
+	Role Role `json:"role"`
+	// CIStatus is set when Role is RoleMine.
 	CIStatus CIStatus `json:"ciStatus,omitempty"`
+}
+
+// Role says why a pull request is in the Widget.
+type Role string
+
+const (
+	// RoleReview is a pull request where my review is requested.
+	RoleReview Role = "review"
+	// RoleMine is one of my own pull requests.
+	RoleMine Role = "mine"
+)
+
+// IssueItem is an issue assigned to me, with its status in each project.
+type IssueItem struct {
+	Item
+	ProjectStatuses []ProjectStatus `json:"projectStatuses"`
+}
+
+// ProjectStatus is an issue's Status in one GitHub Project.
+type ProjectStatus struct {
+	Project string `json:"project"`
+	Status  string `json:"status"`
 }
 
 // CIStatus is a pull request's combined CI status.
@@ -104,24 +147,34 @@ const (
 
 // BuildView merges every owner's lists into the Widget's view.
 func BuildView(owners []OwnerLists) View {
-	v := View{ReviewRequests: []Item{}, MyPullRequests: []Item{}, AssignedIssues: []Item{}}
+	v := View{PullRequests: []PullRequestItem{}, AssignedIssues: []IssueItem{}}
 	for _, o := range owners {
 		for _, review := range o.Lists.ReviewRequests {
-			v.ReviewRequests = append(v.ReviewRequests, item(o.Owner, review))
+			v.PullRequests = append(v.PullRequests, PullRequestItem{Item: item(o.Owner, review), Role: RoleReview})
 		}
 		for _, pr := range o.Lists.MyPullRequests {
-			it := item(o.Owner, pr.Issue)
-			it.CIStatus = ciStatus(pr)
-			v.MyPullRequests = append(v.MyPullRequests, it)
+			v.PullRequests = append(v.PullRequests, PullRequestItem{Item: item(o.Owner, pr.Issue), Role: RoleMine, CIStatus: ciStatus(pr)})
 		}
 		for _, assigned := range o.Lists.AssignedIssues {
-			v.AssignedIssues = append(v.AssignedIssues, item(o.Owner, assigned))
+			v.AssignedIssues = append(v.AssignedIssues, IssueItem{Item: item(o.Owner, assigned.Issue), ProjectStatuses: projectStatuses(assigned.Projects)})
 		}
 	}
-	for _, list := range [][]Item{v.ReviewRequests, v.MyPullRequests, v.AssignedIssues} {
-		slices.SortStableFunc(list, func(a, b Item) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
-	}
+	slices.SortStableFunc(v.PullRequests, func(a, b PullRequestItem) int { return newestFirst(a.Item, b.Item) })
+	slices.SortStableFunc(v.AssignedIssues, func(a, b IssueItem) int { return newestFirst(a.Item, b.Item) })
 	return v
+}
+
+func newestFirst(a, b Item) int { return b.UpdatedAt.Compare(a.UpdatedAt) }
+
+// projectStatuses keeps the projects where the issue has a Status.
+func projectStatuses(projects []ProjectItem) []ProjectStatus {
+	out := []ProjectStatus{}
+	for _, p := range projects {
+		if p.Status != "" {
+			out = append(out, ProjectStatus{Project: p.Project, Status: p.Status})
+		}
+	}
+	return out
 }
 
 func item(owner string, issue Issue) Item {
@@ -181,7 +234,7 @@ func ciStatus(pr PullRequest) CIStatus {
 	}
 }
 
-// Empty reports whether nothing needs the owner: all three lists are empty.
+// Empty reports whether nothing needs the owner: both lists are empty.
 func Empty(v View) bool {
-	return len(v.ReviewRequests) == 0 && len(v.MyPullRequests) == 0 && len(v.AssignedIssues) == 0
+	return len(v.PullRequests) == 0 && len(v.AssignedIssues) == 0
 }
