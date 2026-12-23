@@ -1,24 +1,42 @@
 import { useId } from 'react';
+import { Link } from 'react-router';
 import type { CalendarData, CalendarDay, CalendarEvent } from './api';
-import { iconProps, RetryIcon } from './icons';
+import { ArrowIcon, iconProps, RetryIcon } from './icons';
 import { formatTime } from './time';
 import { useWidget, type WidgetResult } from './useWidget';
 import { retryText, StaleBanner, WidgetHeader } from './WidgetHeader';
 import { WidgetMessage } from './WidgetMessage';
 
-/** The Calendar Widget's full form: today, then the next 7 days, from Google Calendar. */
-export function CalendarWidget() {
+/**
+ * The Calendar Widget, from Google Calendar. The full form shows today, then
+ * the next 7 days; the short form, on the Overview, shows today only and
+ * links to the Calendar page with the week's event count.
+ */
+export function CalendarWidget({ short = false }: { short?: boolean }) {
   const result = useWidget<CalendarData>('/api/calendar');
+  const data = result.status === 'done' ? result.envelope.data : undefined;
 
   return (
     <section className="widget" aria-label="Calendar">
       <WidgetHeader icon={<CalendarIcon />} title="Calendar" result={result} />
-      <CalendarBody result={result} />
+      <CalendarBody result={result} short={short} />
+      {short && (
+        <Link to="/calendar" className="widget-page-link">
+          {data ? `Next 7 days: ${eventCount(data.slice(1))}` : 'Open Calendar'}
+          <ArrowIcon />
+        </Link>
+      )}
     </section>
   );
 }
 
-function CalendarBody({ result }: { result: WidgetResult<CalendarData> }) {
+/** "3 events": the events in some days, counting one that covers several days once. */
+function eventCount(days: CalendarDay[]): string {
+  const links = new Set(days.flatMap((day) => [...day.allDayEvents, ...day.timedEvents].map((event) => event.link)));
+  return links.size === 1 ? '1 event' : `${links.size} events`;
+}
+
+function CalendarBody({ result, short }: { result: WidgetResult<CalendarData>; short: boolean }) {
   if (result.status === 'loading') return <LoadingSkeleton />;
 
   const { envelope } = result;
@@ -52,7 +70,7 @@ function CalendarBody({ result }: { result: WidgetResult<CalendarData> }) {
         <StaleBanner source="Google Calendar" fetchedAt={envelope.fetchedAt} nextRetryAt={envelope.nextRetryAt} />
       )}
       <TodaySection day={today} />
-      <WeekSection days={week} />
+      {!short && <WeekSection days={week} />}
     </>
   );
 }
