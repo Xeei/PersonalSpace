@@ -9,6 +9,15 @@ make build                 # bin/personalspace, with the frontend bundled in
 bin/personalspace serve    # http://127.0.0.1:8765
 ```
 
+## Start at login
+
+```sh
+bin/personalspace install     # runs the Dashboard now and at every login
+bin/personalspace uninstall   # stops it and removes it from login
+```
+
+`install` writes a launchd user agent, `~/Library/LaunchAgents/com.github.xeei.personalspace.plist`, that runs `<this program> serve`. It starts the Dashboard again if it crashes, and its output goes to `~/Library/Logs/personalspace.log`. Both commands are safe to run twice. The agent runs the program from where it was when you installed it, so after moving it, run `install` again. While the agent runs, stop it before running `serve` yourself, because both use the same port.
+
 ## Settings
 
 `~/.config/personalspace/config.toml` holds settings, never secrets. Every key is optional:
