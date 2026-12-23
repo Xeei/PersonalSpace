@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { ContributionGraph } from './ContributionGraph';
 import type { CIStatus, GitHubData, GitHubIssue, GitHubItem, GitHubPullRequest, Role } from './api';
 import { ArrowIcon, GitHubIcon, iconProps, RetryIcon } from './icons';
 import { formatAge, formatDateTime } from './time';
@@ -12,7 +13,7 @@ const SHORT_LIST_LENGTH = 2;
 
 /**
  * The GitHub Widget: what needs me across every configured owner. The full
- * form shows every item; the short form, on the Overview, shows the first 2
+ * form shows every item and my contribution graph; the short form, on the Overview, shows the first 2
  * of each list with the full counts and links to the GitHub page.
  */
 export function GitHubWidget({ short = false }: { short?: boolean }) {
@@ -53,11 +54,19 @@ function GitHubBody({ result, short }: { result: WidgetResult<GitHubData>; short
       </WidgetMessage>
     );
   }
+  // The full form shows the contribution graph first, whatever the lists hold:
+  // a long list would otherwise push it out of sight.
+  const contributions = !short && envelope.data && envelope.data.contributions.length > 0 && (
+    <ContributionGraph days={envelope.data.contributions} />
+  );
   if (envelope.state === 'empty') {
     return (
-      <WidgetMessage icon={<CheckIcon size={20} />} accent title="Nothing needs you">
-        <p>No review requests, open pull requests or assigned issues.</p>
-      </WidgetMessage>
+      <>
+        {contributions}
+        <WidgetMessage icon={<CheckIcon size={20} />} accent title="Nothing needs you">
+          <p>No review requests, open pull requests or assigned issues.</p>
+        </WidgetMessage>
+      </>
     );
   }
   if (!envelope.data) {
@@ -74,6 +83,7 @@ function GitHubBody({ result, short }: { result: WidgetResult<GitHubData>; short
       {envelope.state === 'stale' && (
         <StaleBanner source="GitHub" fetchedAt={envelope.fetchedAt} nextRetryAt={envelope.nextRetryAt} />
       )}
+      {contributions}
       <div className="github-lists">
         <ItemList title="Pull requests" items={data.pullRequests} tags={pullRequestTags} short={short} />
         <ItemList title="Issues assigned to me" items={data.assignedIssues} tags={issueTags} short={short} />

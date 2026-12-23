@@ -66,6 +66,7 @@ const githubLoaded = {
       item('web-app', 21, 'Second issue', '2026-12-19T14:00:00+07:00', { projectStatuses: [] }),
       item('web-app', 22, 'Third issue', '2026-12-18T14:00:00+07:00', { projectStatuses: [] }),
     ],
+    contributions: [{ date: '2026-12-21', count: 3, level: 4 }],
   },
 };
 
@@ -225,7 +226,7 @@ describe('Overview', () => {
 
     test('empty says nothing needs me', async () => {
       stubApi({
-        '/api/github': { state: 'empty', fetchedAt: '2026-12-21T14:12:00+07:00', data: { pullRequests: [], assignedIssues: [] } },
+        '/api/github': { state: 'empty', fetchedAt: '2026-12-21T14:12:00+07:00', data: { pullRequests: [], assignedIssues: [], contributions: [] } },
       });
 
       const { github } = openOverview();

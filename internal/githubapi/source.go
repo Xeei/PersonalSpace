@@ -43,7 +43,8 @@ var _ github.Source = (*Source)(nil)
 
 // Lists returns the owner's review requests, the owner's open pull requests
 // with the CI results on their latest commit, and open issues assigned to the
-// owner, all in repositories of Owner.
+// owner, all in repositories of Owner; and when Owner is a user account, its
+// contribution calendar.
 func (s *Source) Lists(ctx context.Context) (github.Lists, error) {
 	token, err := s.Store.Get(tokenKey(s.Owner))
 	if errors.Is(err, secrets.ErrNotFound) {
@@ -75,6 +76,9 @@ func (s *Source) Lists(ctx context.Context) (github.Lists, error) {
 			return github.Lists{}, err
 		}
 		lists.MyPullRequests = append(lists.MyPullRequests, withCI)
+	}
+	if lists.Contributions, err = c.contributions(ctx, s.Owner); err != nil {
+		return github.Lists{}, err
 	}
 	return lists, nil
 }
@@ -257,6 +261,61 @@ func (c client) assignedIssues(ctx context.Context, q string) ([]github.Assigned
 		issues = append(issues, is)
 	}
 	return issues, nil
+}
+
+// contributionsQuery reads an owner's contribution calendar for the past year,
+// which only a user account has: an organization answers with no fields.
+const contributionsQuery = `query($owner: String!) {
+  repositoryOwner(login: $owner) {
+    ... on User {
+      contributionsCollection {
+        contributionCalendar {
+          weeks { contributionDays { date contributionCount } }
+        }
+      }
+    }
+  }
+}`
+
+// contributions returns the owner's contribution calendar, or nil when the
+// owner is an organization.
+func (c client) contributions(ctx context.Context, owner string) ([]github.ContributionCount, error) {
+	var res struct {
+		Data struct {
+			RepositoryOwner *struct {
+				ContributionsCollection *struct {
+					ContributionCalendar struct {
+						Weeks []struct {
+							ContributionDays []struct {
+								Date              string `json:"date"`
+								ContributionCount int    `json:"contributionCount"`
+							} `json:"contributionDays"`
+						} `json:"weeks"`
+					} `json:"contributionCalendar"`
+				} `json:"contributionsCollection"`
+			} `json:"repositoryOwner"`
+		} `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	body := map[string]any{"query": contributionsQuery, "variables": map[string]string{"owner": owner}}
+	if err := c.do(ctx, http.MethodPost, "/graphql", body, &res); err != nil {
+		return nil, fmt.Errorf("contributions of %q: %w", owner, err)
+	}
+	if len(res.Errors) > 0 {
+		return nil, fmt.Errorf("contributions of %q: GitHub GraphQL answered %v", owner, res.Errors)
+	}
+	if res.Data.RepositoryOwner == nil || res.Data.RepositoryOwner.ContributionsCollection == nil {
+		return nil, nil // an organization
+	}
+	days := []github.ContributionCount{} // not nil: a user with no contributions is still a user
+	for _, w := range res.Data.RepositoryOwner.ContributionsCollection.ContributionCalendar.Weeks {
+		for _, d := range w.ContributionDays {
+			days = append(days, github.ContributionCount{Date: d.Date, Count: d.ContributionCount})
+		}
+	}
+	return days, nil
 }
 
 // get calls a GitHub REST API path and decodes its JSON answer into v.

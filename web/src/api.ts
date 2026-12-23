@@ -53,7 +53,16 @@ export type GitHubIssue = GitHubItem & {
   projectStatuses: { project: string; status: string }[];
 };
 
+/** One day of my contribution graph; level is its shade, 0 (none) to 4 (busiest). */
+export type ContributionDay = {
+  date: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+};
+
 export type GitHubData = {
   pullRequests: GitHubPullRequest[];
   assignedIssues: GitHubIssue[];
+  /** Every day of the past year, oldest first, ending today; empty when no owner is a user account. */
+  contributions: ContributionDay[];
 };

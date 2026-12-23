@@ -32,6 +32,16 @@ function item<Extra extends object>(
   };
 }
 
+/** The past year of contributions ending 21 December 2026, as the server sends it; days not given count 0. */
+function contributionYear(counts: Record<string, [count: number, level: number]> = {}) {
+  return Array.from({ length: 365 }, (_, i) => {
+    const day = new Date(Date.UTC(2025, 11, 22 + i));
+    const date = day.toISOString().slice(0, 10);
+    const [count, level] = counts[date] ?? [0, 0];
+    return { date, count, level };
+  });
+}
+
 const loaded = {
   state: 'loaded',
   fetchedAt: '2026-12-21T14:12:00+07:00',
@@ -56,6 +66,7 @@ const loaded = {
       }),
       item('xeei', 'personalspace', 2, 'Design the Dashboard', '2026-12-17T14:12:00+07:00', { projectStatuses: [] }),
     ],
+    contributions: contributionYear({ '2026-03-01': [1, 1], '2026-12-20': [1200, 4], '2026-12-21': [3, 1] }),
   },
 };
 
@@ -127,7 +138,7 @@ describe('GitHub Widget', () => {
       '/api/github': {
         state: 'empty',
         fetchedAt: '2026-12-21T14:12:00+07:00',
-        data: { pullRequests: [], assignedIssues: [] },
+        data: { pullRequests: [], assignedIssues: [], contributions: contributionYear({ '2026-12-20': [5, 4] }) },
       },
     });
 
@@ -183,6 +194,68 @@ describe('GitHub Widget', () => {
     expect(
       within(widget).getByText('No GitHub information has arrived since the Dashboard started. Retrying at 14:13.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('contribution graph', () => {
+  test('shows a cell per day of the past year shaded by level, with month labels, legend and the total', async () => {
+    stubApi({ '/api/github': loaded });
+
+    const widget = openGitHubPage();
+
+    const section = await within(widget).findByRole('region', { name: 'Contributions' });
+    const graph = within(section).getByRole('img', { name: '1,204 contributions in the last year' });
+    expect(section).toHaveTextContent('1,204 contributions in the last year');
+    expect(graph.querySelectorAll('.contributions-days .contributions-cell')).toHaveLength(365);
+    expect(graph.querySelectorAll('.contributions-days .contributions-level-4')).toHaveLength(1);
+    expect(graph.querySelector('[title="1,200 contributions on 20 Dec 2026"]')).toHaveClass(
+      'contributions-level-4',
+    );
+    expect(graph.querySelector('[title="1 contribution on 1 Mar 2026"]')).toHaveClass('contributions-level-1');
+    expect(graph.querySelector('[title="No contributions on 15 Jun 2026"]')).toHaveClass('contributions-level-0');
+    // 22 Dec 2025 is a Monday: one blank cell keeps Sunday at the top of the first column.
+    expect(graph.querySelector('.contributions-days')?.firstElementChild).not.toHaveClass('contributions-cell');
+    const months = graph.querySelector('.contributions-months');
+    // December 2025 has only one column before January, so it goes unlabelled.
+    expect(months).toHaveTextContent('JanFebMarAprMayJunJulAugSepOctNovDec');
+    expect(section).toHaveTextContent(/Less\s*More/);
+  });
+
+  test('still shows when nothing needs me', async () => {
+    stubApi({
+      '/api/github': {
+        state: 'empty',
+        fetchedAt: '2026-12-21T14:12:00+07:00',
+        data: { pullRequests: [], assignedIssues: [], contributions: contributionYear({ '2026-12-20': [1, 4] }) },
+      },
+    });
+
+    const widget = openGitHubPage();
+
+    expect(await within(widget).findByRole('heading', { name: 'Nothing needs you' })).toBeInTheDocument();
+    expect(within(widget).getByRole('img', { name: '1 contribution in the last year' })).toBeInTheDocument();
+  });
+
+  test('is left out when no owner is a user account', async () => {
+    stubApi({ '/api/github': { ...loaded, data: { ...loaded.data, contributions: [] } } });
+
+    const widget = openGitHubPage();
+
+    await within(widget).findByRole('region', { name: 'Pull requests' });
+    expect(within(widget).queryByRole('region', { name: 'Contributions' })).not.toBeInTheDocument();
+  });
+
+  test('is not on the Overview', async () => {
+    stubApi({ '/api/github': loaded });
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+
+    const widget = screen.getByRole('region', { name: 'GitHub' });
+    await within(widget).findByRole('region', { name: 'Pull requests' });
+    expect(within(widget).queryByRole('region', { name: 'Contributions' })).not.toBeInTheDocument();
   });
 });
 

@@ -25,6 +25,11 @@
   --ci-fail-text: #b3261e;
   --ci-pend-bg: #fff3d4;
   --ci-pend-text: #7a5300;
+  --contrib-0: #ececea;
+  --contrib-1: #c9d7f8;
+  --contrib-2: #93adf0;
+  --contrib-3: #5b82e2;
+  --contrib-4: #2f5bd3;
   --font-body: Inter, system-ui, -apple-system, sans-serif;
   --font-display: 'Space Grotesk', system-ui, sans-serif;
 }
@@ -54,6 +59,11 @@
     --ci-fail-text: #ff9c92;
     --ci-pend-bg: #2d2410;
     --ci-pend-text: #f2c46d;
+    --contrib-0: #222329;
+    --contrib-1: #1f2a4a;
+    --contrib-2: #2e4686;
+    --contrib-3: #4a6ccc;
+    --contrib-4: #8eaaff;
   }
 }
 
@@ -759,6 +769,100 @@ a {
 .calendar-week-title:hover,
 .calendar-chip:hover {
   text-decoration: underline;
+}
+
+/* Contribution graph: a column per week, Sunday at the top; scrolls sideways when narrow. */
+.contributions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.contributions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.contributions-total {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.contributions-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.contributions-graph {
+  --cell: 11px;
+  --gap: 3px;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.contributions-months,
+.contributions-days {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), var(--cell));
+  column-gap: var(--gap);
+}
+
+.contributions-months {
+  font-size: 11px;
+  color: var(--muted);
+  height: 14px;
+}
+
+.contributions-months span {
+  white-space: nowrap;
+}
+
+.contributions-days {
+  grid-template-rows: repeat(7, var(--cell));
+  grid-auto-flow: column;
+  row-gap: var(--gap);
+}
+
+.contributions-cell {
+  display: inline-block;
+  width: var(--cell, 11px);
+  height: var(--cell, 11px);
+  border-radius: 2px;
+}
+
+.contributions-level-0 { background: var(--contrib-0); }
+.contributions-level-1 { background: var(--contrib-1); }
+.contributions-level-2 { background: var(--contrib-2); }
+.contributions-level-3 { background: var(--contrib-3); }
+.contributions-level-4 { background: var(--contrib-4); }
+
+.contributions-legend {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.contributions-legend .contributions-cell {
+  width: 11px;
+  height: 11px;
+}
+
+.contributions-legend .contributions-cell:first-child {
+  margin-left: 4px;
+}
+
+.contributions-legend .contributions-cell:last-of-type {
+  margin-right: 4px;
 }
 
 /* Narrow window: the sidebar has wrapped above the page (232px + 560px no longer fit). */

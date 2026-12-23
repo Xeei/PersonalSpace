@@ -80,7 +80,7 @@ func githubHandler(opts Options) http.Handler {
 			writeJSON(w, http.StatusOK, envelope{State: stateUnavailable, NextRetryAt: &res.NextRetryAt})
 			return
 		}
-		view := github.BuildView(res.Value)
+		view := github.BuildView(res.Value, opts.Now())
 		env := envelope{State: stateLoaded, FetchedAt: &res.FetchedAt, Data: view}
 		switch {
 		case res.Err != nil:
