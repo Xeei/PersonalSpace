@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/endpoints"
@@ -17,8 +19,15 @@ const (
 	refreshTokenKey = "google-refresh-token"
 )
 
-// readonlyScope lets the Dashboard read calendars and nothing else.
-const readonlyScope = "https://www.googleapis.com/auth/calendar.readonly"
+const (
+	// readonlyScope lets the Dashboard read calendars and nothing else.
+	readonlyScope = "https://www.googleapis.com/auth/calendar.readonly"
+	// homeworkScope lets it make calendars and change those, but no other.
+	homeworkScope = "https://www.googleapis.com/auth/calendar.app.created"
+)
+
+// allows reports whether Google's space-separated list of granted scopes has scope.
+func allows(granted, scope string) bool { return slices.Contains(strings.Fields(granted), scope) }
 
 // ErrNoClient means no OAuth client is stored yet, so `--client-file` is needed.
 var ErrNoClient = errors.New("no Google OAuth client stored")
@@ -59,6 +68,6 @@ func oauthConfig(c Client, redirectURL string) *oauth2.Config {
 		ClientSecret: c.Secret,
 		Endpoint:     endpoints.Google,
 		RedirectURL:  redirectURL,
-		Scopes:       []string{readonlyScope},
+		Scopes:       []string{readonlyScope, homeworkScope},
 	}
 }

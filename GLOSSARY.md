@@ -24,6 +24,10 @@ _Avoid_: Integration, provider, API
 One piece of university work the owner has to do, noted with its title and optionally a course, due date, priority and notes. It is kept by the Dashboard itself, not read from a Source.
 _Avoid_: Task, todo, assignment
 
+**Homework calendar**:
+The Google calendar, named Homework, that the Dashboard made and keeps matching Homework, so the owner sees it on their phone. It is a copy, not a Source: nothing is read back from it into Homework.
+_Avoid_: Sync calendar, university calendar
+
 **Chat**:
 The one conversation, open from every page, that answers the owner's questions about their calendar, GitHub work and Homework. It only looks; the separate Homework chat adds Homework.
 _Avoid_: Assistant, bot, copilot

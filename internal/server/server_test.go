@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/Xeei/PersonalSpace/internal/chat"
 	"github.com/Xeei/PersonalSpace/internal/github"
 	"github.com/Xeei/PersonalSpace/internal/homework"
+	"github.com/Xeei/PersonalSpace/internal/homeworksync"
 	"github.com/Xeei/PersonalSpace/internal/server"
 )
 
@@ -31,6 +33,8 @@ type serverDeps struct {
 	// now fixes the clock; clock, when set, is a clock the test moves itself.
 	now   time.Time
 	clock *fakeClock
+	// homeworkCalendar turns on the copy to Google Calendar.
+	homeworkCalendar homeworksync.Calendar
 }
 
 // fakeClock is a clock a test can move forward.
@@ -80,15 +84,25 @@ func startServerWith(t *testing.T, deps serverDeps) *httptest.Server {
 	if deps.assistant == nil {
 		deps.assistant = &fakeAssistant{}
 	}
+	store := homework.NewStore(deps.homeworkPath)
+	var homeworkSync *homeworksync.Syncer
+	if deps.homeworkCalendar != nil {
+		homeworkSync = homeworksync.New(store, deps.homeworkCalendar, deps.clock.Now)
+		ctx, stop := context.WithCancel(context.Background())
+		stopped := make(chan struct{})
+		go func() { defer close(stopped); homeworkSync.Run(ctx) }()
+		t.Cleanup(func() { stop(); <-stopped })
+	}
 	srv := httptest.NewServer(server.New(server.Options{
-		Frontend:    frontend,
-		Calendar:    deps.calendar,
-		CalendarIDs: deps.calendarIDs,
-		GitHub:      deps.github,
-		Homework:    homework.NewStore(deps.homeworkPath),
-		Assistant:   deps.assistant,
-		ChatModel:   deps.chatModel,
-		Now:         deps.clock.Now,
+		Frontend:     frontend,
+		Calendar:     deps.calendar,
+		CalendarIDs:  deps.calendarIDs,
+		GitHub:       deps.github,
+		Homework:     store,
+		HomeworkSync: homeworkSync,
+		Assistant:    deps.assistant,
+		ChatModel:    deps.chatModel,
+		Now:          deps.clock.Now,
 	}))
 	t.Cleanup(srv.Close)
 	return srv

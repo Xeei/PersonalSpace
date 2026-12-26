@@ -2,6 +2,17 @@
 
 What was tried and decided, newest first. Never put secrets here.
 
+## 2026-12-26: Homework in Google Calendar, to see it on the phone
+
+- **Tried:** a one-way copy of Homework to a Google calendar of its own. Branch `feat/homework-google-calendar`.
+- **Result:** works against fakes in tests. With the real Google, the owner signed in and the calendar was made. Its events and reminders on the phone were not checked by Claude.
+- **Decisions:**
+  - Own calendar with the `calendar.app.created` permission, not the main calendar: the code then can't touch the owner's other events (ADR 0004).
+  - One way: two-way copying needs rules for conflicts, and nobody asked for it.
+  - Compare everything each time instead of queueing changes: it also repairs failed copies and edits made on the phone.
+  - Events are matched by a private property holding the Homework ID. Google doesn't document whether an event ID can be used again after deletion.
+- **To check with the real Google:** that the reminder of all-day events comes at 18:00 the evening before, what error a missing permission gives, and what a deleted calendar answers (404 is assumed).
+
 ## 2026-12-26: Step 1, the Chat answers questions
 
 - **Tried:** `POST /api/chat` with a tool loop over Calendar, GitHub and Homework, and an Ask panel on every page. Branch `feat/dashboard-chat`.

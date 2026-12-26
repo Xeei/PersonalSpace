@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SLOW_AFTER_MS } from './chatParts';
 import type { ChatReply, HomeworkDetails, HomeworkItem } from './api';
 import { Dashboard } from './Dashboard';
+import { SYNC_CHECK_MS } from './HomeworkWidget';
 import { jsonResponse, stubApi } from './test/api';
 
 const details: HomeworkDetails = { title: '', course: '', dueDate: '', dueTime: '', notes: '', priority: '' };
@@ -101,6 +102,62 @@ describe('Homework list', () => {
     confirm.mockReturnValue(true);
     await user.click(button);
     expect(remove).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Homework in Google Calendar', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const note = () => screen.findByRole('status', { name: 'Google Calendar' });
+  const withSync = (calendarSync: string) => {
+    const e = envelope([item({ title: 'Essay' })]);
+    return { ...e, data: { ...e.data, calendarSync } };
+  };
+
+  test('says when homework is in the calendar', async () => {
+    stubApi({ '/api/homework': withSync('synced') });
+    renderHomework();
+
+    expect(await note()).toHaveTextContent('Homework with a due date is in your Google calendar “Homework”');
+  });
+
+  test('names the command when I have to sign in', async () => {
+    stubApi({ '/api/homework': withSync('signIn') });
+    renderHomework();
+
+    expect(await note()).toHaveTextContent('Run personalspace auth google in Terminal');
+  });
+
+  test('says when Google could not be updated', async () => {
+    stubApi({ '/api/homework': withSync('failed') });
+    renderHomework();
+
+    expect(await note()).toHaveTextContent('Your homework is saved here');
+  });
+
+  test('says nothing when the copy is turned off', async () => {
+    stubApi({ '/api/homework': envelope([item({ title: 'Essay' })]) });
+    renderHomework();
+    await screen.findByText('Essay');
+
+    expect(screen.queryByRole('status', { name: 'Google Calendar' })).not.toBeInTheDocument();
+  });
+
+  test('looks again until the copy is finished, then stops', async () => {
+    vi.useFakeTimers();
+    const answers = [withSync('waiting'), withSync('waiting')];
+    const list = vi.fn(() => answers.shift() ?? withSync('synced'));
+    stubApi({ '/api/homework': list });
+    renderHomework();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole('status', { name: 'Google Calendar' })).toHaveTextContent('Copying to Google Calendar…');
+
+    await act(() => vi.advanceTimersByTimeAsync(SYNC_CHECK_MS));
+    await act(() => vi.advanceTimersByTimeAsync(SYNC_CHECK_MS));
+    expect(screen.getByRole('status', { name: 'Google Calendar' })).toHaveTextContent('is in your Google calendar');
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * SYNC_CHECK_MS));
+    expect(list).toHaveBeenCalledTimes(3);
   });
 });
 

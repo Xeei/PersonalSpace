@@ -17,6 +17,7 @@ import (
 	"github.com/Xeei/PersonalSpace/internal/chat"
 	"github.com/Xeei/PersonalSpace/internal/github"
 	"github.com/Xeei/PersonalSpace/internal/homework"
+	"github.com/Xeei/PersonalSpace/internal/homeworksync"
 )
 
 // Options are what the Dashboard's server is built from.
@@ -31,6 +32,8 @@ type Options struct {
 	GitHub []github.Owner
 	// Homework keeps the owner's homework.
 	Homework *homework.Store
+	// HomeworkSync copies the homework to Google Calendar; nil when that is turned off.
+	HomeworkSync *homeworksync.Syncer
 	// Assistant runs the Homework chat.
 	Assistant homework.Assistant
 	// ChatModel answers in the Chat.

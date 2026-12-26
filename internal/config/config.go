@@ -20,6 +20,13 @@ type Config struct {
 	Port     int      `toml:"port"`
 	Calendar Calendar `toml:"calendar"`
 	GitHub   GitHub   `toml:"github"`
+	Homework Homework `toml:"homework"`
+}
+
+// Homework holds the Homework Widget's settings.
+type Homework struct {
+	// GoogleCalendar copies Homework to a Google calendar of its own.
+	GoogleCalendar bool `toml:"google_calendar"`
 }
 
 // Calendar holds the Calendar Widget's settings.
@@ -37,7 +44,7 @@ type GitHub struct {
 }
 
 func defaults() Config {
-	return Config{Port: DefaultPort, Calendar: Calendar{IDs: []string{"primary"}}}
+	return Config{Port: DefaultPort, Calendar: Calendar{IDs: []string{"primary"}}, Homework: Homework{GoogleCalendar: true}}
 }
 
 // Load reads the config file at path. A missing file gives the defaults; a file

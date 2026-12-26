@@ -69,14 +69,22 @@ func authGoogle(args []string, stdout, stderr io.Writer) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
-	refreshToken, err := googlecal.SignIn(ctx, client, openBrowser, stdout)
+	grant, err := googlecal.SignIn(ctx, client, openBrowser, stdout)
 	if err != nil {
 		return err
 	}
-	if err := googlecal.SaveRefreshToken(store, refreshToken); err != nil {
+	if !grant.Read {
+		return errors.New("reading your calendars was left unticked, so nothing was changed; sign in again and tick every box")
+	}
+	if err := googlecal.SaveRefreshToken(store, grant.RefreshToken); err != nil {
 		return err
 	}
 	fmt.Fprintln(stdout, "Signed in to Google. The Dashboard can read your calendars now.")
+	if grant.Homework {
+		fmt.Fprintln(stdout, "It can also copy your homework to a calendar of its own, named Homework.")
+	} else {
+		fmt.Fprintln(stdout, "Homework won't be copied to Google Calendar: that box was left unticked.")
+	}
 	return nil
 }
 

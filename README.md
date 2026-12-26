@@ -1,6 +1,6 @@
 # PersonalSpace
 
-A private Dashboard for one person, opened as the browser's start page on a Mac. It shows Google Calendar events, GitHub work and university homework, and is reachable only from `127.0.0.1`.
+A private Dashboard for one person, opened as the browser's start page on a Mac. It shows Google Calendar events, GitHub work and university homework, copies the homework to Google Calendar, and is reachable only from `127.0.0.1`.
 
 ## Build and run
 
@@ -30,14 +30,17 @@ ids = ["primary", "team@group.calendar.google.com"]   # the calendars to show
 
 [github]
 owners = ["your-username", "your-org"]   # your account and each organization to include
+
+[homework]
+google_calendar = true   # false stops copying homework to Google Calendar
 ```
 
 ## Connect Google Calendar
 
-1. In Google Cloud Console, create a project, enable the **Google Calendar API**, and configure the OAuth consent screen (Google Auth Platform) as **External**, with the `.../auth/calendar.readonly` scope.
+1. In Google Cloud Console, create a project, enable the **Google Calendar API**, and configure the OAuth consent screen (Google Auth Platform) as **External**, with the `.../auth/calendar.readonly` and `.../auth/calendar.app.created` scopes. The first reads your calendars. The second lets the Dashboard make a calendar for homework and change only calendars it made.
 2. Publish the app: on the [Audience](https://console.cloud.google.com/auth/audience) page, under **Publishing status**, click **Publish app**. Skip verification. In production the sign-in keeps working; in Testing it expires after 7 days.
 3. Create an OAuth client of type **Desktop app** and download its JSON.
-4. Run `bin/personalspace auth google --client-file <path to the JSON>`. It stores the client ID and secret in Keychain and opens the browser to sign in. Google warns that it hasn't verified the app: click **Advanced**, then **Go to PersonalSpace (unsafe)**. Delete the JSON afterwards.
+4. Run `bin/personalspace auth google --client-file <path to the JSON>`. It stores the client ID and secret in Keychain and opens the browser to sign in. Google warns that it hasn't verified the app: click **Advanced**, then **Go to PersonalSpace (unsafe)**. Tick every box on the next page. Delete the JSON afterwards.
 
 To sign in again later, run `bin/personalspace auth google`. It reuses the client stored in Keychain.
 
@@ -62,6 +65,17 @@ bin/personalspace auth deepseek
 It asks for the key with hidden input and stores it in Keychain. The running Dashboard uses it straight away. Your chat messages, the draft and the names of your courses are sent to DeepSeek.
 
 Homework is kept in `~/Library/Application Support/personalspace/homework.json`. Back up that file to keep a copy.
+
+### Homework on your phone
+
+Homework with a due date is copied to a Google calendar named **Homework**, which the Dashboard makes the first time. You see it wherever you see Google Calendar. If you signed in to Google before this existed, run `bin/personalspace auth google` again and tick every box. If the calendar doesn't show on your phone, turn on **Homework** in the Google Calendar app's menu.
+
+- Homework with a due time takes the half hour before it, with reminders 1 day and 2 hours before. Without a time it takes the whole day, with a reminder at 18:00 the evening before.
+- Ticked homework stays, marked ✓ and without reminders. Deleted homework goes away.
+- The copy goes one way. Change homework on the Dashboard: changes you make to its events in Google Calendar are overwritten. Events you add to that calendar yourself are left alone.
+- Changes are copied within seconds while the Dashboard runs. If Google can't be reached, the copy is tried again at least every 15 minutes.
+
+To stop, set `google_calendar = false`, restart the Dashboard and delete the calendar in Google Calendar.
 
 ## Connect GitHub
 

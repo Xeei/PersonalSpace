@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Xeei/PersonalSpace/internal/homework"
+	"github.com/Xeei/PersonalSpace/internal/homeworksync"
 )
 
 const (
@@ -22,7 +23,7 @@ const (
 // homeworkRoutes adds the Homework Widget's endpoints. They are the only ones
 // that change anything.
 func homeworkRoutes(mux *http.ServeMux, opts Options) {
-	h := homeworkHandlers{store: opts.Homework, assistant: opts.Assistant, now: opts.Now}
+	h := homeworkHandlers{store: opts.Homework, sync: opts.HomeworkSync, assistant: opts.Assistant, now: opts.Now}
 	mux.HandleFunc("GET /api/homework", h.list)
 	mux.HandleFunc("POST /api/homework", h.add)
 	mux.HandleFunc("PATCH /api/homework/{id}", h.setDone)
@@ -32,8 +33,23 @@ func homeworkRoutes(mux *http.ServeMux, opts Options) {
 
 type homeworkHandlers struct {
 	store     *homework.Store
+	sync      *homeworksync.Syncer // nil when turned off
 	assistant homework.Assistant
 	now       func() time.Time
+}
+
+// changed has a change copied to Google Calendar. The owner doesn't wait for it.
+func (h homeworkHandlers) changed() {
+	if h.sync != nil {
+		h.sync.Changed()
+	}
+}
+
+// homeworkView is the Homework Widget's data.
+type homeworkView struct {
+	homework.View
+	// CalendarSync is how the Google calendar stands; absent when that is turned off.
+	CalendarSync homeworksync.State `json:"calendarSync,omitempty"`
 }
 
 func (h homeworkHandlers) list(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +60,11 @@ func (h homeworkHandlers) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := h.now()
-	env := envelope{State: stateLoaded, FetchedAt: &now, Data: homework.BuildView(items, now)}
+	view := homeworkView{View: homework.BuildView(items, now)}
+	if h.sync != nil {
+		view.CalendarSync = h.sync.State()
+	}
+	env := envelope{State: stateLoaded, FetchedAt: &now, Data: view}
 	if len(items) == 0 {
 		env.State = stateEmpty
 	}
@@ -73,6 +93,7 @@ func (h homeworkHandlers) add(w http.ResponseWriter, r *http.Request) {
 		h.storeFailed(w, err)
 		return
 	}
+	h.changed()
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -91,6 +112,7 @@ func (h homeworkHandlers) setDone(w http.ResponseWriter, r *http.Request) {
 		h.storeFailed(w, err)
 		return
 	}
+	h.changed()
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -99,6 +121,7 @@ func (h homeworkHandlers) remove(w http.ResponseWriter, r *http.Request) {
 		h.storeFailed(w, err)
 		return
 	}
+	h.changed()
 	w.WriteHeader(http.StatusNoContent)
 }
 

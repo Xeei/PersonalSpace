@@ -106,8 +106,8 @@ type googleEvent struct {
 
 // eventTime is a timed event's dateTime, or an all-day event's date.
 type eventTime struct {
-	Date     string `json:"date"`
-	DateTime string `json:"dateTime"`
+	Date     string `json:"date,omitempty"`
+	DateTime string `json:"dateTime,omitempty"`
 }
 
 func listEvents(ctx context.Context, httpClient *http.Client, calendarID string, from, to time.Time) ([]calendar.Event, error) {

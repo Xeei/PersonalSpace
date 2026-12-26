@@ -1,15 +1,26 @@
-import { useState } from 'react';
-import { problemOf, sendJSON, type HomeworkData, type HomeworkItem } from './api';
+import { useEffect, useState } from 'react';
+import { problemOf, sendJSON, type CalendarSync, type HomeworkData, type HomeworkItem } from './api';
 import { CheckIcon, HomeworkIcon, iconProps, RetryIcon } from './icons';
 import { formatDue } from './time';
 import { useWidget, type WidgetResult } from './useWidget';
 import { WidgetHeader } from './WidgetHeader';
 import { WidgetMessage } from './WidgetMessage';
 
+/** How soon to look again while a change is being copied to Google Calendar. */
+export const SYNC_CHECK_MS = 2000;
+
 /** The Homework Widget: homework still to do, soonest due first, then what's done. */
 export function HomeworkWidget(props: { version: number; onChange: () => void }) {
-  const result = useWidget<HomeworkData>('/api/homework', props.version);
+  const [checks, setChecks] = useState(0);
+  const result = useWidget<HomeworkData>('/api/homework', props.version + checks);
   const [error, setError] = useState('');
+
+  const calendarSync = result.status === 'done' ? result.envelope.data?.calendarSync : undefined;
+  useEffect(() => {
+    if (calendarSync !== 'waiting') return;
+    const id = setTimeout(() => setChecks((n) => n + 1), SYNC_CHECK_MS);
+    return () => clearTimeout(id);
+  }, [result, calendarSync]);
 
   async function change(method: 'PATCH' | 'DELETE', item: HomeworkItem, body?: unknown) {
     setError('');
@@ -36,7 +47,24 @@ export function HomeworkWidget(props: { version: number; onChange: () => void })
           if (window.confirm(`Delete “${item.title}”? This can't be undone.`)) void change('DELETE', item);
         }}
       />
+      {calendarSync && <CalendarSyncNote state={calendarSync} />}
     </section>
+  );
+}
+
+/** Whether homework is in Google Calendar, and what to do when it isn't. */
+function CalendarSyncNote({ state }: { state: CalendarSync }) {
+  return (
+    <p className="homework-sync" role="status" aria-label="Google Calendar">
+      {state === 'waiting' && 'Copying to Google Calendar…'}
+      {state === 'synced' && 'Homework with a due date is in your Google calendar “Homework”.'}
+      {state === 'signIn' && (
+        <>
+          Not copied to Google Calendar yet. Run <code>personalspace auth google</code> in Terminal and tick every box.
+        </>
+      )}
+      {state === 'failed' && "Google Calendar couldn't be updated. Your homework is saved here, and the copy is tried again soon."}
+    </p>
   );
 }
 
