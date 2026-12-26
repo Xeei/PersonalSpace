@@ -383,6 +383,30 @@ a {
   gap: 12px;
 }
 
+/* The Overview: the short Widgets side by side, stacking when the page is too narrow for two. */
+.overview-widgets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+/* A short Widget's link to its full page, at the bottom of the Widget. */
+.widget-page-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.widget-page-link:hover {
+  text-decoration: underline;
+}
+
 /* A small rounded count, next to a list title or in the sidebar. */
 .count-chip {
   min-width: 8px;
