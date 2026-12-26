@@ -28,6 +28,8 @@ Commands:
   serve        Run the Dashboard in the foreground
   auth google  Sign in to Google once so the Dashboard can read your calendars
   auth github  Store a read-only GitHub token for one owner (--owner <name>)
+  install      Start the Dashboard now and at every login
+  uninstall    Stop the Dashboard and no longer start it at login
 
 Run "personalspace <command> -h" for a command's flags.
 `
@@ -56,6 +58,10 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 		fmt.Fprint(stderr, usage)
 		return errors.New(`"auth" needs a Source: personalspace auth google, or personalspace auth github --owner <name>`)
+	case "install":
+		return install(args[1:], stdout, stderr)
+	case "uninstall":
+		return uninstall(args[1:], stdout, stderr)
 	case "-h", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return nil
