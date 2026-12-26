@@ -103,7 +103,7 @@ a {
   flex: 999 1 560px;
   min-width: 0;
   box-sizing: border-box;
-  padding: 40px;
+  padding: 40px 40px 96px; /* room to scroll clear of the Chat's button */
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -1150,6 +1150,57 @@ a {
   margin-right: 4px;
 }
 
+.chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chat-looked-at {
+  margin: 0 0 4px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* The Chat floats over every page, closed to a button. */
+.chat-toggle {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+}
+
+.widget.chat-panel {
+  position: fixed;
+  z-index: 1;
+  right: 24px;
+  bottom: 24px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  gap: 14px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 22%);
+}
+
+.chat-panel .chat-log {
+  flex: 1;
+  min-height: 120px;
+  max-height: none;
+}
+
+.chat-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-toggle[hidden],
+.chat-panel[hidden] {
+  display: none;
+}
+
 /* Narrow window: the sidebar has wrapped above the page (232px + 560px no longer fit). */
 @media (max-width: 791px) {
   .dashboard {
@@ -1172,6 +1223,12 @@ a {
   }
 
   .page {
-    padding: 24px 16px;
+    padding: 24px 16px 88px;
+  }
+
+  .chat-toggle,
+  .widget.chat-panel {
+    right: 16px;
+    bottom: 16px;
   }
 }

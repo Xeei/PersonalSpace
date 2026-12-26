@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Xeei/PersonalSpace/internal/calendar"
+	"github.com/Xeei/PersonalSpace/internal/chat"
 	"github.com/Xeei/PersonalSpace/internal/github"
 	"github.com/Xeei/PersonalSpace/internal/homework"
 )
@@ -32,6 +33,8 @@ type Options struct {
 	Homework *homework.Store
 	// Assistant runs the Homework chat.
 	Assistant homework.Assistant
+	// ChatModel answers in the Chat.
+	ChatModel chat.Model
 	// Now tells the current time; tests pass a fake clock.
 	Now func() time.Time
 }
@@ -40,7 +43,8 @@ type Options struct {
 func New(opts Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/calendar", calendarHandler(opts))
-	mux.Handle("GET /api/github", githubHandler(opts))
+	lists := newGitHubLists(opts)
+	mux.Handle("GET /api/github", githubHandler(opts, lists))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
@@ -48,6 +52,7 @@ func New(opts Options) http.Handler {
 
 	root := http.NewServeMux()
 	root.Handle("/", readOnly(mux))
+	root.Handle("POST /api/chat", chatHandler(opts, lists)) // a POST, but changes nothing
 	homeworkRoutes(root, opts)
 	return ownPagesOnly(root)
 }

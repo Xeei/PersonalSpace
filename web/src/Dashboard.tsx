@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { CalendarWidget } from './CalendarWidget';
+import { DashboardChat } from './DashboardChat';
 import { GitHubWidget } from './GitHubWidget';
 import { HomeworkPage } from './HomeworkPage';
 import { AutoRefresh } from './refresh';
@@ -63,6 +64,7 @@ function DashboardLayout() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <DashboardChat />
     </div>
   );
 }

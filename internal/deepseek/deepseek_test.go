@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Xeei/PersonalSpace/internal/chat"
 	"github.com/Xeei/PersonalSpace/internal/homework"
 	"github.com/Xeei/PersonalSpace/internal/secrets"
 )
@@ -115,14 +116,14 @@ func TestBadAnswerIsAskedForOnceMore(t *testing.T) {
 }
 
 func TestErrorsTheOwnerCanFix(t *testing.T) {
-	if _, err := ask(t, &fakeAPI{answers: []any{401}}); !errors.Is(err, homework.ErrKeyRefused) {
+	if _, err := ask(t, &fakeAPI{answers: []any{401}}); !errors.Is(err, chat.ErrKeyRefused) {
 		t.Errorf("401: err = %v", err)
 	}
-	if _, err := ask(t, &fakeAPI{answers: []any{402}}); !errors.Is(err, homework.ErrNoBalance) {
+	if _, err := ask(t, &fakeAPI{answers: []any{402}}); !errors.Is(err, chat.ErrNoBalance) {
 		t.Errorf("402: err = %v", err)
 	}
 	a := &Assistant{Store: memoryStore{}}
-	if _, err := a.Reply(t.Context(), homework.Conversation{}); !errors.Is(err, homework.ErrNotSetUp) {
+	if _, err := a.Reply(t.Context(), homework.Conversation{}); !errors.Is(err, chat.ErrNotSetUp) {
 		t.Errorf("no key: err = %v", err)
 	}
 }

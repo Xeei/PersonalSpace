@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { problemOf, sendJSON, type ChatMessage, type ChatReply, type HomeworkDetails, type Problem } from './api';
+import { ChatProblem, SlowNotice } from './chatParts';
 import { ChatIcon } from './icons';
 import { formatDue } from './time';
-
-/** How long the chat waits before it says that DeepSeek is slow. */
-export const SLOW_AFTER_MS = 6_000;
 
 const emptyDraft: HomeworkDetails = { title: '', course: '', dueDate: '', dueTime: '', notes: '', priority: '' };
 
@@ -124,16 +122,7 @@ export function HomeworkChat({ onSaved }: { onSaved: () => void }) {
       {waiting && <SlowNotice onCancel={() => waiting.abort()} />}
 
       <DraftCard draft={draft} />
-      {problem && (
-        <div className="homework-error" role="alert">
-          <p>{problem.message}.</p>
-          {problem.command && (
-            <p>
-              Run <code>{problem.command}</code> in Terminal, then send again.
-            </p>
-          )}
-        </div>
-      )}
+      {problem && <ChatProblem problem={problem} />}
 
       {confirming && (
         <button type="button" className="primary-button" disabled={busy} onClick={() => void save(draft)}>
@@ -166,27 +155,6 @@ export function HomeworkChat({ onSaved }: { onSaved: () => void }) {
       </form>
       <p className="chat-privacy">Your messages and course names are sent to DeepSeek.</p>
     </section>
-  );
-}
-
-/** Appears when a reply takes long: says why nothing happens, and offers a way out. */
-function SlowNotice({ onCancel }: { onCancel: () => void }) {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
-    return () => clearTimeout(id);
-  }, []);
-  return (
-    <div className="chat-slow" role="status">
-      {slow && (
-        <>
-          <span>DeepSeek is slow right now. Still waiting…</span>
-          <button type="button" className="text-button" onClick={onCancel}>
-            Cancel
-          </button>
-        </>
-      )}
-    </div>
   );
 }
 

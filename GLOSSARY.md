@@ -24,6 +24,10 @@ _Avoid_: Integration, provider, API
 One piece of university work the owner has to do, noted with its title and optionally a course, due date, priority and notes. It is kept by the Dashboard itself, not read from a Source.
 _Avoid_: Task, todo, assignment
 
+**Chat**:
+The one conversation, open from every page, that answers the owner's questions about their calendar, GitHub work and Homework. It only looks; the separate Homework chat adds Homework.
+_Avoid_: Assistant, bot, copilot
+
 **Draft**:
 The Homework details collected so far in the Homework chat, not saved until the owner agrees to them.
 _Avoid_: Proposal, pending item

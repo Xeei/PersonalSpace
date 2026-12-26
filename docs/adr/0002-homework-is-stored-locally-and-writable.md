@@ -7,5 +7,5 @@ The owner adds homework by chatting with DeepSeek, which they already have an AP
 ## Consequences
 
 - Listening on `127.0.0.1` (ADR 0001) doesn't stop another website from making the owner's browser send requests here. Now that requests can change something and cost money, the server refuses cross-origin requests and any host name other than `127.0.0.1` or `localhost`.
-- Homework chat messages, the current draft and the names of earlier courses are sent to DeepSeek. The rest of the homework, and everything from Calendar and GitHub, is not.
+- Homework chat messages, the current draft and the names of earlier courses are sent to DeepSeek. The rest of the homework, and everything from Calendar and GitHub, is not. (ADR 0003 changes this for the Chat.)
 - Without DeepSeek the list still works, but nothing can be added.

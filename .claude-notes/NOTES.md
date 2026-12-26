@@ -2,6 +2,17 @@
 
 What was tried and decided, newest first. Never put secrets here.
 
+## 2026-12-26: Step 1, the Chat answers questions
+
+- **Tried:** `POST /api/chat` with a tool loop over Calendar, GitHub and Homework, and an Ask panel on every page. Branch `feat/dashboard-chat`.
+- **Result:** the first exam gave 17 of 20. The model looked only 15 days ahead, because the prompt lists 15 days; it looked at areas a question didn't need; and it called a trip day free. After fixing the prompt: 19 of 20 with a stricter check on areas, and 8 of 8 unseen questions right (one was marked wrong by a bad pattern). Replies take 1-2 s.
+- **Decisions:**
+  - Organizations' GitHub work is left out in code until the owner has checked with the organization. A user account is recognised by its contribution calendar.
+  - The calendar tool looks 6 months ahead, not 7 days: "can I finish prep physics before term starts" needs the term date.
+  - Free days and evenings are counted in code, because models miscount.
+  - Thinking stays off: fast, and good enough at 19 of 20.
+- **Known limits:** the exam uses invented information, one question at a time; follow-up questions and the owner's real calendar are not covered. Free evenings include days away on a trip; the model usually says so.
+
 ## 2026-12-26: Homework chat got stuck; first test with the real DeepSeek
 
 - **Seen:** after the first answer the chat showed "…" and nothing else. Two replayed messages hit the 45 s limit.

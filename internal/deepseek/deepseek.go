@@ -1,14 +1,12 @@
-// Package deepseek is the Homework chat's Assistant over the DeepSeek API.
+// Package deepseek is the DeepSeek API: the Chat's Model and the Homework
+// chat's Assistant.
 package deepseek
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -16,16 +14,8 @@ import (
 	"github.com/Xeei/PersonalSpace/internal/secrets"
 )
 
-const (
-	apiURL = "https://api.deepseek.com"
-	model  = "deepseek-flash"
-	// toolName is the function the model must call with its reply.
-	toolName = "reply_to_owner"
-	keyName  = "deepseek-api-key"
-)
-
-// SaveKey stores the DeepSeek API key in the secret store.
-func SaveKey(store secrets.Store, key string) error { return store.Set(keyName, key) }
+// toolName is the function the model must call with its reply.
+const toolName = "reply_to_owner"
 
 // Assistant talks to DeepSeek. It reads the API key from the secret store on
 // each call, so a key stored while the Dashboard runs takes effect without a restart.
@@ -39,16 +29,8 @@ var _ homework.Assistant = (*Assistant)(nil)
 
 // Reply asks the model for the next message and the updated draft.
 func (a *Assistant) Reply(ctx context.Context, c homework.Conversation) (homework.Reply, error) {
-	key, err := a.Store.Get(keyName)
-	if errors.Is(err, secrets.ErrNotFound) {
-		return homework.Reply{}, homework.ErrNotSetUp
-	}
-	if err != nil {
-		return homework.Reply{}, err
-	}
-
 	messages := []homework.Message{{Role: "system", Content: systemPrompt(c)}}
-	body, err := json.Marshal(map[string]any{
+	body := map[string]any{
 		"model":    model,
 		"messages": append(messages, c.Messages...),
 		// DeepSeek refuses a forced tool call in thinking mode, which is on by default.
@@ -57,17 +39,20 @@ func (a *Assistant) Reply(ctx context.Context, c homework.Conversation) (homewor
 		"max_tokens":  1500,
 		"tools":       []any{replyTool},
 		"tool_choice": map[string]any{"type": "function", "function": map[string]string{"name": toolName}},
-	})
-	if err != nil {
-		return homework.Reply{}, err
 	}
 
 	// The model can get the arguments wrong, so a bad answer is asked for once more.
 	var bad error
 	for range 2 {
-		args, err := a.call(ctx, key, body)
+		m, err := complete(ctx, a.Store, a.URL, body)
 		if err != nil {
 			return homework.Reply{}, err
+		}
+		args := ""
+		for _, tc := range m.ToolCalls {
+			if tc.Function.Name == toolName {
+				args = tc.Function.Arguments
+			}
 		}
 		reply, err := parseReply(args)
 		if err == nil {
@@ -76,61 +61,6 @@ func (a *Assistant) Reply(ctx context.Context, c homework.Conversation) (homewor
 		bad = err
 	}
 	return homework.Reply{}, fmt.Errorf("DeepSeek's answer: %w", bad)
-}
-
-// call sends one request and returns the arguments of the model's tool call,
-// blank when it made none.
-func (a *Assistant) call(ctx context.Context, key string, body []byte) (string, error) {
-	url := a.URL
-	if url == "" {
-		url = apiURL
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url+"/chat/completions", bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-	req.Header.Set("Content-Type", "application/json")
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer res.Body.Close()
-
-	switch res.StatusCode {
-	case http.StatusOK:
-	case http.StatusUnauthorized:
-		return "", homework.ErrKeyRefused
-	case http.StatusPaymentRequired:
-		return "", homework.ErrNoBalance
-	default:
-		msg, _ := io.ReadAll(io.LimitReader(res.Body, 500))
-		return "", fmt.Errorf("DeepSeek answered %s: %s", res.Status, msg)
-	}
-
-	var out struct {
-		Choices []struct {
-			Message struct {
-				ToolCalls []struct {
-					Function struct {
-						Name      string `json:"name"`
-						Arguments string `json:"arguments"`
-					} `json:"function"`
-				} `json:"tool_calls"`
-			} `json:"message"`
-		} `json:"choices"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
-		return "", fmt.Errorf("reading DeepSeek's answer: %w", err)
-	}
-	for _, choice := range out.Choices {
-		for _, tc := range choice.Message.ToolCalls {
-			if tc.Function.Name == toolName {
-				return tc.Function.Arguments, nil
-			}
-		}
-	}
-	return "", nil
 }
 
 func parseReply(args string) (homework.Reply, error) {
