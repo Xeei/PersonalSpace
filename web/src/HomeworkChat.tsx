@@ -3,6 +3,9 @@ import { problemOf, sendJSON, type ChatMessage, type ChatReply, type HomeworkDet
 import { ChatIcon } from './icons';
 import { formatDue } from './time';
 
+/** How long the chat waits before it says that DeepSeek is slow. */
+export const SLOW_AFTER_MS = 6_000;
+
 const emptyDraft: HomeworkDetails = { title: '', course: '', dueDate: '', dueTime: '', notes: '', priority: '' };
 
 /** The Homework chat: asks about one piece of homework, shows the draft and saves it once I agree. */
@@ -14,6 +17,8 @@ export function HomeworkChat({ onSaved }: { onSaved: () => void }) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>();
+  // Set while waiting for a reply; aborting it cancels the request.
+  const [waiting, setWaiting] = useState<AbortController>();
   const log = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
@@ -53,13 +58,13 @@ export function HomeworkChat({ onSaved }: { onSaved: () => void }) {
     setProblem(undefined);
     setBusy(true);
     field.current?.focus();
+    const request = new AbortController();
+    setWaiting(request);
     try {
       // The server passes on only the latest messages, so older ones needn't be sent.
-      const reply = await sendJSON<ChatReply>('POST', '/api/homework/chat', {
-        messages: conversation.slice(-30),
-        draft,
-        confirming,
-      });
+      const body = { messages: conversation.slice(-30), draft, confirming };
+      const reply = await sendJSON<ChatReply>('POST', '/api/homework/chat', body, request.signal);
+      setWaiting(undefined);
       setDraft(reply.draft);
       setConfirming(reply.step !== 'ask');
       setSuggestions(reply.step === 'ask' ? reply.suggestions : []);
@@ -72,8 +77,9 @@ export function HomeworkChat({ onSaved }: { onSaved: () => void }) {
       // Give the message back, so it can be sent again.
       setMessages(before);
       setInput(content);
-      setProblem(problemOf(e));
+      if (!request.signal.aborted) setProblem(problemOf(e));
     }
+    setWaiting(undefined);
     setBusy(false);
   }
 
@@ -115,6 +121,7 @@ export function HomeworkChat({ onSaved }: { onSaved: () => void }) {
         ))}
         {busy && <p className="chat-message chat-message-assistant chat-busy">…</p>}
       </div>
+      {waiting && <SlowNotice onCancel={() => waiting.abort()} />}
 
       <DraftCard draft={draft} />
       {problem && (
@@ -159,6 +166,27 @@ export function HomeworkChat({ onSaved }: { onSaved: () => void }) {
       </form>
       <p className="chat-privacy">Your messages and course names are sent to DeepSeek.</p>
     </section>
+  );
+}
+
+/** Appears when a reply takes long: says why nothing happens, and offers a way out. */
+function SlowNotice({ onCancel }: { onCancel: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <div className="chat-slow" role="status">
+      {slow && (
+        <>
+          <span>DeepSeek is slow right now. Still waiting…</span>
+          <button type="button" className="text-button" onClick={onCancel}>
+            Cancel
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 

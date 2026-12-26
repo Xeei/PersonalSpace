@@ -10,7 +10,12 @@ export function stubApi(routes: Record<string, unknown> = {}) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
     const key = init?.method ? `${init.method} ${path}` : path;
-    if (!(key in routes)) return new Promise<Response>(() => {});
+    if (!(key in routes)) {
+      // Like a real request, it fails when it's cancelled.
+      return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      });
+    }
     const route = routes[key];
     const answer = typeof route === 'function' ? route(init?.body ? JSON.parse(String(init.body)) : undefined) : route;
     return Promise.resolve(answer instanceof Response ? answer : jsonResponse(answer));
