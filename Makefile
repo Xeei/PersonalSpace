@@ -1,7 +1,7 @@
 # Go tests and vet are scoped to cmd/ and internal/ so Go never walks web/node_modules.
 GO_PKGS := ./cmd/... ./internal/...
 
-.PHONY: build test test-go test-web lint dev-server dev-web
+.PHONY: build test test-go test-web eval-chat lint dev-server dev-web
 
 ## build: one binary, bin/personalspace, with the frontend bundled in
 build: web/node_modules
@@ -16,6 +16,10 @@ test-go:
 
 test-web: web/node_modules
 	npm --prefix web test
+
+## eval-chat: 20 questions to the real DeepSeek about invented data; needs the API key, costs about a cent
+eval-chat:
+	go test -tags live -count=1 -v -run TestChatExam ./internal/deepseek
 
 ## lint: go vet, gofmt and TypeScript typechecking
 lint: web/node_modules

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Xeei/PersonalSpace/internal/calendar"
+	"github.com/Xeei/PersonalSpace/internal/chat"
 	"github.com/Xeei/PersonalSpace/internal/github"
 	"github.com/Xeei/PersonalSpace/internal/homework"
 	"github.com/Xeei/PersonalSpace/internal/server"
@@ -26,6 +27,7 @@ type serverDeps struct {
 	// homeworkPath is the homework file; blank means a new one in a temporary folder.
 	homeworkPath string
 	assistant    homework.Assistant
+	chatModel    chat.Model
 	// now fixes the clock; clock, when set, is a clock the test moves itself.
 	now   time.Time
 	clock *fakeClock
@@ -85,6 +87,7 @@ func startServerWith(t *testing.T, deps serverDeps) *httptest.Server {
 		GitHub:      deps.github,
 		Homework:    homework.NewStore(deps.homeworkPath),
 		Assistant:   deps.assistant,
+		ChatModel:   deps.chatModel,
 		Now:         deps.clock.Now,
 	}))
 	t.Cleanup(srv.Close)

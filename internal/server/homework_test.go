@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Xeei/PersonalSpace/internal/chat"
 	"github.com/Xeei/PersonalSpace/internal/homework"
 )
 
@@ -349,9 +350,9 @@ func TestHomeworkChatProblems(t *testing.T) {
 		message string
 		command string
 	}{
-		{homework.ErrNotSetUp, 503, "No DeepSeek API key is stored", "personalspace auth deepseek"},
-		{homework.ErrKeyRefused, 503, "DeepSeek refused the API key", "personalspace auth deepseek"},
-		{homework.ErrNoBalance, 503, "Your DeepSeek account has no balance left", ""},
+		{chat.ErrNotSetUp, 503, "No DeepSeek API key is stored", "personalspace auth deepseek"},
+		{chat.ErrKeyRefused, 503, "DeepSeek refused the API key", "personalspace auth deepseek"},
+		{chat.ErrNoBalance, 503, "Your DeepSeek account has no balance left", ""},
 		{errors.New("boom: secret detail"), 502, "DeepSeek didn't answer", ""},
 		{fmt.Errorf("asking: %w", context.DeadlineExceeded), 504, "DeepSeek took too long to answer. Your message is back in the box, so you can send it again", ""},
 	}

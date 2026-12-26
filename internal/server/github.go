@@ -27,10 +27,12 @@ func (e ownerTokenProblem) message() string {
 	return fmt.Sprintf("No GitHub token for “%s”", e.owner)
 }
 
-// githubHandler serves the GitHub Widget: what needs the owner across every
-// configured GitHub owner.
-func githubHandler(opts Options) http.Handler {
-	lists := freshness.New(func(ctx context.Context) ([]github.OwnerLists, error) {
+// githubLists is the cache in front of every configured owner's GitHub. The
+// GitHub Widget and the Chat share one, so together they ask at most once a minute.
+type githubLists = freshness.Freshness[[]github.OwnerLists]
+
+func newGitHubLists(opts Options) *githubLists {
+	return freshness.New(func(ctx context.Context) ([]github.OwnerLists, error) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), fetchTimeout)
 		defer cancel()
 		// Every owner is asked, so a missing token is reported even when
@@ -58,7 +60,11 @@ func githubHandler(opts Options) http.Handler {
 		}
 		return all, nil
 	}, opts.Now)
+}
 
+// githubHandler serves the GitHub Widget: what needs the owner across every
+// configured GitHub owner.
+func githubHandler(opts Options, lists *githubLists) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if len(opts.GitHub) == 0 {
 			// Nothing to ask GitHub about: the owners are listed in the config file.

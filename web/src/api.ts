@@ -98,6 +98,13 @@ export type HomeworkData = {
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
+/** The Chat's answer to a question. */
+export type ChatAnswer = {
+  message: string;
+  /** The areas whose information was used: "Calendar", "GitHub", "Homework". */
+  lookedAt: string[];
+};
+
 /** The Homework chat's next message with the updated draft. */
 export type ChatReply = {
   message: string;

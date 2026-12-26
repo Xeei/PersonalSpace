@@ -43,6 +43,14 @@ To sign in again later, run `bin/personalspace auth google`. It reuses the clien
 
 **"Access blocked: PersonalSpace has not completed the Google verification process" (Error 403: access_denied)** means the app is still in Testing. Publish it as in step 2, then run `bin/personalspace auth google` again.
 
+## Ask your Dashboard
+
+**Ask**, at the bottom right of every page, opens a chat that answers questions such as "Am I free Monday evening?" or "Can I finish the lab report before Friday?". It can look at your calendar up to 6 months ahead, your homework and your personal GitHub work, and can't change anything. Each answer says what it looked at. The conversation clears when you reload the page.
+
+It uses the same DeepSeek API key as the Homework chat (see below). DeepSeek gets your questions and only what is looked up to answer them: event titles and times, homework, and titles and statuses of pull requests and issues. It never gets links, meeting links or an organization's GitHub work.
+
+`make eval-chat` checks the answers: 20 questions to the real DeepSeek about invented information, for about a cent.
+
 ## Homework
 
 The Homework page lists what's still to do, and a chat adds to it: say what you got, answer its questions, check the draft and save. The chat uses DeepSeek and needs an API key from [platform.deepseek.com](https://platform.deepseek.com/api_keys):
@@ -51,7 +59,7 @@ The Homework page lists what's still to do, and a chat adds to it: say what you 
 bin/personalspace auth deepseek
 ```
 
-It asks for the key with hidden input and stores it in Keychain. The running Dashboard uses it straight away. Your chat messages, the draft and the names of your courses are sent to DeepSeek; the rest of your homework isn't.
+It asks for the key with hidden input and stores it in Keychain. The running Dashboard uses it straight away. Your chat messages, the draft and the names of your courses are sent to DeepSeek.
 
 Homework is kept in `~/Library/Application Support/personalspace/homework.json`. Back up that file to keep a copy.
 

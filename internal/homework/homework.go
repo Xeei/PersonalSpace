@@ -149,16 +149,6 @@ func Courses(items []Item) []string {
 	return courses
 }
 
-// Errors an Assistant returns when the owner has to do something about it.
-var (
-	// ErrNotSetUp means no API key is stored.
-	ErrNotSetUp = errors.New("no API key stored")
-	// ErrKeyRefused means the service refused the stored API key.
-	ErrKeyRefused = errors.New("API key refused")
-	// ErrNoBalance means the account behind the API key has run out of credit.
-	ErrNoBalance = errors.New("no balance left")
-)
-
 // Assistant asks the owner about one piece of homework and reads the answers.
 type Assistant interface {
 	Reply(ctx context.Context, c Conversation) (Reply, error)

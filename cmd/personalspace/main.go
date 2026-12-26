@@ -109,6 +109,7 @@ func serve(args []string, stdout, stderr io.Writer) error {
 			GitHub:      githubOwners(cfg.GitHub.Owners),
 			Homework:    homework.NewStore(homeworkPath),
 			Assistant:   &deepseek.Assistant{Store: secrets.Keychain{}},
+			ChatModel:   &deepseek.Model{Store: secrets.Keychain{}},
 			Now:         time.Now,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

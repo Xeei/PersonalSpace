@@ -12,13 +12,11 @@ import (
 )
 
 const (
-	// chatTimeout is how long the Assistant gets for one reply.
-	chatTimeout = 45 * time.Second
+	// chatTimeout is how long the owner waits for one reply at most.
+	chatTimeout = 60 * time.Second
 	// maxBody is the largest request body accepted: room for maxMessages long
 	// messages in a script that takes 3 bytes a letter, such as Thai.
 	maxBody = 256 << 10
-	// maxMessages is how much of a long conversation the Assistant gets.
-	maxMessages = 30
 )
 
 // homeworkRoutes adds the Homework Widget's endpoints. They are the only ones
@@ -117,7 +115,7 @@ func (h homeworkHandlers) storeFailed(w http.ResponseWriter, err error) {
 // has agreed to the draft it says so, and the frontend adds the item.
 func (h homeworkHandlers) chat(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Messages []homework.Message `json:"messages"`
+		Messages []chatMessage `json:"messages"`
 		// Draft is the draft the owner last saw.
 		Draft homework.Details `json:"draft"`
 		// Confirming is whether the owner was just asked to save Draft.
@@ -126,18 +124,14 @@ func (h homeworkHandlers) chat(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	messages := body.Messages
-	if len(messages) == 0 || messages[len(messages)-1].Role != homework.RoleUser {
-		writeProblem(w, http.StatusBadRequest, problem{Message: "the last message must be the owner's"})
+	messages, ok := conversation(w, body.Messages)
+	if !ok {
 		return
 	}
-	for _, m := range messages {
-		if m.Role != homework.RoleUser && m.Role != homework.RoleAssistant {
-			writeProblem(w, http.StatusBadRequest, problem{Message: "a message has an unknown role"})
-			return
-		}
+	asked := make([]homework.Message, len(messages))
+	for i, m := range messages {
+		asked[i] = homework.Message{Role: m.Role, Content: m.Content}
 	}
-	messages = messages[max(0, len(messages)-maxMessages):]
 
 	items, err := h.store.List()
 	if err != nil {
@@ -147,30 +141,16 @@ func (h homeworkHandlers) chat(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), chatTimeout)
 	defer cancel()
 	reply, err := h.assistant.Reply(ctx, homework.Conversation{
-		Messages: messages,
+		Messages: asked,
 		Draft:    body.Draft,
 		Courses:  homework.Courses(items),
 		Now:      h.now(),
 	})
-	const authCommand = "personalspace auth deepseek"
-	switch {
-	case errors.Is(err, homework.ErrNotSetUp):
-		writeProblem(w, http.StatusServiceUnavailable, problem{Message: "No DeepSeek API key is stored", Command: authCommand})
-	case errors.Is(err, homework.ErrKeyRefused):
-		writeProblem(w, http.StatusServiceUnavailable, problem{Message: "DeepSeek refused the API key", Command: authCommand})
-	case errors.Is(err, homework.ErrNoBalance):
-		writeProblem(w, http.StatusServiceUnavailable, problem{Message: "Your DeepSeek account has no balance left"})
-	case r.Context().Err() != nil:
-		// The owner cancelled or closed the page: nobody is waiting for an answer.
-	case errors.Is(err, context.DeadlineExceeded):
-		log.Printf("homework chat: no answer within %v", chatTimeout)
-		writeProblem(w, http.StatusGatewayTimeout, problem{Message: "DeepSeek took too long to answer. Your message is back in the box, so you can send it again"})
-	case err != nil:
-		log.Printf("homework chat: %v", err)
-		writeProblem(w, http.StatusBadGateway, problem{Message: "DeepSeek didn't answer"})
-	default:
-		writeJSON(w, http.StatusOK, homework.Guard(reply, body.Draft, body.Confirming))
+	if err != nil {
+		chatFailed(w, r, err)
+		return
 	}
+	writeJSON(w, http.StatusOK, homework.Guard(reply, body.Draft, body.Confirming))
 }
 
 // readJSON decodes the request's body into v, or answers why it can't.

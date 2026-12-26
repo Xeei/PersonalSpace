@@ -2,9 +2,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { SLOW_AFTER_MS } from './chatParts';
 import type { ChatReply, HomeworkDetails, HomeworkItem } from './api';
 import { Dashboard } from './Dashboard';
-import { SLOW_AFTER_MS } from './HomeworkChat';
 import { jsonResponse, stubApi } from './test/api';
 
 const details: HomeworkDetails = { title: '', course: '', dueDate: '', dueTime: '', notes: '', priority: '' };
