@@ -56,3 +56,12 @@ export function ChatIcon() {
     </svg>
   );
 }
+
+/** Goes to another page: ends a short Widget's link to its full page. */
+export function ArrowIcon() {
+  return (
+    <svg width="14" height="14" {...iconProps}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}

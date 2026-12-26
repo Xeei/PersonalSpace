@@ -22,7 +22,17 @@ function DashboardLayout() {
         <Sidebar />
       </aside>
       <Routes>
-        <Route path="/" element={<Page name="Overview" eyebrow="Overview" title={todayLabel()} />} />
+        <Route
+          path="/"
+          element={
+            <Page name="Overview" eyebrow="Overview" title={todayLabel()}>
+              <div className="overview-widgets">
+                <CalendarWidget short />
+                <GitHubWidget short />
+              </div>
+            </Page>
+          }
+        />
         <Route
           path="/calendar"
           element={
