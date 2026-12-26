@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -352,7 +353,7 @@ func TestHomeworkChatProblems(t *testing.T) {
 		{homework.ErrKeyRefused, 503, "DeepSeek refused the API key", "personalspace auth deepseek"},
 		{homework.ErrNoBalance, 503, "Your DeepSeek account has no balance left", ""},
 		{errors.New("boom: secret detail"), 502, "DeepSeek didn't answer", ""},
-		{context.DeadlineExceeded, 502, "DeepSeek didn't answer", ""},
+		{fmt.Errorf("asking: %w", context.DeadlineExceeded), 504, "DeepSeek took too long to answer. Your message is back in the box, so you can send it again", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.err.Error(), func(t *testing.T) {

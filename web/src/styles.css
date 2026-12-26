@@ -970,6 +970,19 @@ a {
   color: var(--muted);
 }
 
+.chat-slow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chat-slow:empty {
+  display: none;
+}
+
 .chat-draft {
   margin: 0;
   padding: 12px 14px;

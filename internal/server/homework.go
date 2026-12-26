@@ -160,6 +160,11 @@ func (h homeworkHandlers) chat(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusServiceUnavailable, problem{Message: "DeepSeek refused the API key", Command: authCommand})
 	case errors.Is(err, homework.ErrNoBalance):
 		writeProblem(w, http.StatusServiceUnavailable, problem{Message: "Your DeepSeek account has no balance left"})
+	case r.Context().Err() != nil:
+		// The owner cancelled or closed the page: nobody is waiting for an answer.
+	case errors.Is(err, context.DeadlineExceeded):
+		log.Printf("homework chat: no answer within %v", chatTimeout)
+		writeProblem(w, http.StatusGatewayTimeout, problem{Message: "DeepSeek took too long to answer. Your message is back in the box, so you can send it again"})
 	case err != nil:
 		log.Printf("homework chat: %v", err)
 		writeProblem(w, http.StatusBadGateway, problem{Message: "DeepSeek didn't answer"})

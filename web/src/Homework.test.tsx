@@ -1,9 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ChatReply, HomeworkDetails, HomeworkItem } from './api';
 import { Dashboard } from './Dashboard';
+import { SLOW_AFTER_MS } from './HomeworkChat';
 import { jsonResponse, stubApi } from './test/api';
 
 const details: HomeworkDetails = { title: '', course: '', dueDate: '', dueTime: '', notes: '', priority: '' };
@@ -191,6 +192,33 @@ describe('Homework chat', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("couldn't be updated");
     expect(screen.getByRole('button', { name: 'Save homework' })).toBeEnabled();
     expect(chat()).toHaveTextContent('Physics');
+  });
+
+  describe('when DeepSeek is slow', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test('says so, and Cancel gives my message back', async () => {
+      vi.useFakeTimers();
+      stubApi({ '/api/homework': envelope([]) }); // the chat never answers
+      renderHomework();
+      fireEvent.change(messageField(), { target: { value: 'lab 3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_AFTER_MS - 1));
+      expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(chat()).toHaveTextContent('DeepSeek is slow right now');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+
+      expect(messageField()).toHaveValue('lab 3');
+      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+      expect(chat()).not.toHaveTextContent('slow right now');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
   });
 
   test('Start over clears the conversation and the draft', async () => {
