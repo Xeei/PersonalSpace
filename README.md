@@ -1,6 +1,6 @@
 # PersonalSpace
 
-A private Dashboard for one person, opened as the browser's start page on a Mac. It shows today's Google Calendar events and, later, GitHub work, and is reachable only from `127.0.0.1`.
+A private Dashboard for one person, opened as the browser's start page on a Mac. It shows Google Calendar events, GitHub work and university homework, and is reachable only from `127.0.0.1`.
 
 ## Build and run
 
@@ -42,6 +42,18 @@ owners = ["your-username", "your-org"]   # your account and each organization to
 To sign in again later, run `bin/personalspace auth google`. It reuses the client stored in Keychain.
 
 **"Access blocked: PersonalSpace has not completed the Google verification process" (Error 403: access_denied)** means the app is still in Testing. Publish it as in step 2, then run `bin/personalspace auth google` again.
+
+## Homework
+
+The Homework page lists what's still to do, and a chat adds to it: say what you got, answer its questions, check the draft and save. The chat uses DeepSeek and needs an API key from [platform.deepseek.com](https://platform.deepseek.com/api_keys):
+
+```sh
+bin/personalspace auth deepseek
+```
+
+It asks for the key with hidden input and stores it in Keychain. The running Dashboard uses it straight away. Your chat messages, the draft and the names of your courses are sent to DeepSeek; the rest of your homework isn't.
+
+Homework is kept in `~/Library/Application Support/personalspace/homework.json`. Back up that file to keep a copy.
 
 ## Connect GitHub
 

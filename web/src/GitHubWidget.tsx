@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import type { CIStatus, GitHubData, GitHubIssue, GitHubItem, GitHubPullRequest, Role } from './api';
-import { GitHubIcon, iconProps, RetryIcon } from './icons';
+import { CheckIcon, GitHubIcon, iconProps, RetryIcon } from './icons';
 import { formatAge, formatDateTime } from './time';
 import { useWidget, type WidgetResult } from './useWidget';
 import { retryText, StaleBanner, WidgetHeader } from './WidgetHeader';
@@ -185,14 +185,6 @@ function LoadingSkeleton() {
         </div>
       ))}
     </div>
-  );
-}
-
-function CheckIcon({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} {...iconProps} strokeWidth={size < 16 ? 3 : 2.4}>
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
   );
 }
 

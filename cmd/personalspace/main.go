@@ -14,9 +14,11 @@ import (
 	"time"
 
 	"github.com/Xeei/PersonalSpace/internal/config"
+	"github.com/Xeei/PersonalSpace/internal/deepseek"
 	"github.com/Xeei/PersonalSpace/internal/github"
 	"github.com/Xeei/PersonalSpace/internal/githubapi"
 	"github.com/Xeei/PersonalSpace/internal/googlecal"
+	"github.com/Xeei/PersonalSpace/internal/homework"
 	"github.com/Xeei/PersonalSpace/internal/secrets"
 	"github.com/Xeei/PersonalSpace/internal/server"
 	"github.com/Xeei/PersonalSpace/internal/webui"
@@ -25,11 +27,12 @@ import (
 const usage = `Usage: personalspace <command> [flags]
 
 Commands:
-  serve        Run the Dashboard in the foreground
-  auth google  Sign in to Google once so the Dashboard can read your calendars
-  auth github  Store a read-only GitHub token for one owner (--owner <name>)
-  install      Start the Dashboard now and at every login
-  uninstall    Stop the Dashboard and no longer start it at login
+  serve          Run the Dashboard in the foreground
+  auth google    Sign in to Google once so the Dashboard can read your calendars
+  auth github    Store a read-only GitHub token for one owner (--owner <name>)
+  auth deepseek  Store the DeepSeek API key for the Homework chat
+  install        Start the Dashboard now and at every login
+  uninstall      Stop the Dashboard and no longer start it at login
 
 Run "personalspace <command> -h" for a command's flags.
 `
@@ -55,9 +58,11 @@ func run(args []string, stdout, stderr io.Writer) error {
 			return authGoogle(args[2:], stdout, stderr)
 		case len(args) >= 2 && args[1] == "github":
 			return authGitHub(args[2:], stdout, stderr)
+		case len(args) >= 2 && args[1] == "deepseek":
+			return authDeepSeek(args[2:], stdout, stderr)
 		}
 		fmt.Fprint(stderr, usage)
-		return errors.New(`"auth" needs a Source: personalspace auth google, or personalspace auth github --owner <name>`)
+		return errors.New(`"auth" needs a service: personalspace auth google, personalspace auth github --owner <name>, or personalspace auth deepseek`)
 	case "install":
 		return install(args[1:], stdout, stderr)
 	case "uninstall":
@@ -87,6 +92,10 @@ func serve(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	homeworkPath, err := homework.DefaultPath()
+	if err != nil {
+		return err
+	}
 	ln, err := server.Listen(cfg.Port)
 	if err != nil {
 		return fmt.Errorf("listening on port %d: %w", cfg.Port, err)
@@ -98,6 +107,8 @@ func serve(args []string, stdout, stderr io.Writer) error {
 			Calendar:    &googlecal.Source{Store: secrets.Keychain{}},
 			CalendarIDs: cfg.Calendar.IDs,
 			GitHub:      githubOwners(cfg.GitHub.Owners),
+			Homework:    homework.NewStore(homeworkPath),
+			Assistant:   &deepseek.Assistant{Store: secrets.Keychain{}},
 			Now:         time.Now,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

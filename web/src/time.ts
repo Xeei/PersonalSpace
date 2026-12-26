@@ -27,3 +27,13 @@ const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
 export function formatDateTime(value: string): string {
   return dateTimeFormat.format(new Date(value));
 }
+
+const dueFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+/** When homework is due, as "Fri, 25 Dec 2026, 17:00"; blank without a due date. */
+export function formatDue(due: { dueDate: string; dueTime: string }): string {
+  if (!due.dueDate) return '';
+  // Without a zone, a date with a time is read in the Mac's own time zone.
+  const day = dueFormat.format(new Date(`${due.dueDate}T00:00`));
+  return due.dueTime ? `${day}, ${due.dueTime}` : day;
+}

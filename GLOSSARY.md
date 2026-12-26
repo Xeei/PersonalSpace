@@ -20,6 +20,14 @@ _Avoid_: Panel, card, tile, block
 An outside service that a Widget reads its information from, such as Google Calendar or GitHub.
 _Avoid_: Integration, provider, API
 
+**Homework**:
+One piece of university work the owner has to do, noted with its title and optionally a course, due date, priority and notes. It is kept by the Dashboard itself, not read from a Source.
+_Avoid_: Task, todo, assignment
+
+**Draft**:
+The Homework details collected so far in the Homework chat, not saved until the owner agrees to them.
+_Avoid_: Proposal, pending item
+
 **Stale**:
 The condition of a Widget that is showing its last good information because its Source could not be reached.
 _Avoid_: Cached, offline, error

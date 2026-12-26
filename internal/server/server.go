@@ -1,4 +1,5 @@
-// Package server is the Dashboard's HTTP server: the read-only API and the built frontend.
+// Package server is the Dashboard's HTTP server: the API, read-only except for
+// homework, and the built frontend.
 package server
 
 import (
@@ -14,6 +15,7 @@ import (
 
 	"github.com/Xeei/PersonalSpace/internal/calendar"
 	"github.com/Xeei/PersonalSpace/internal/github"
+	"github.com/Xeei/PersonalSpace/internal/homework"
 )
 
 // Options are what the Dashboard's server is built from.
@@ -26,6 +28,10 @@ type Options struct {
 	CalendarIDs []string
 	// GitHub are the configured GitHub owners, each with its own Source.
 	GitHub []github.Owner
+	// Homework keeps the owner's homework.
+	Homework *homework.Store
+	// Assistant runs the Homework chat.
+	Assistant homework.Assistant
 	// Now tells the current time; tests pass a fake clock.
 	Now func() time.Time
 }
@@ -39,11 +45,33 @@ func New(opts Options) http.Handler {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
 	mux.Handle("/", frontendHandler(opts.Frontend))
-	return readOnly(mux)
+
+	root := http.NewServeMux()
+	root.Handle("/", readOnly(mux))
+	homeworkRoutes(root, opts)
+	return ownPagesOnly(root)
 }
 
-// readOnly refuses every method that could change something: the Dashboard
-// only ever reads.
+// ownPagesOnly refuses requests that other websites make the owner's browser
+// send. Binding to localhost doesn't stop those: a page anywhere can post to
+// 127.0.0.1, or point its own host name at it (DNS rebinding).
+func ownPagesOnly(next http.Handler) http.Handler {
+	sameOrigin := http.NewCrossOriginProtection().Handler(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		if host != "127.0.0.1" && host != "localhost" {
+			http.Error(w, "open the Dashboard at 127.0.0.1", http.StatusForbidden)
+			return
+		}
+		sameOrigin.ServeHTTP(w, r)
+	})
+}
+
+// readOnly refuses every method that could change something: everything but
+// homework only ever reads.
 func readOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

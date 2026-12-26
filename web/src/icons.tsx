@@ -31,3 +31,28 @@ export function GitHubIcon() {
     </svg>
   );
 }
+
+export function CheckIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} {...iconProps} strokeWidth={size < 16 ? 3 : 2.4}>
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
+/** Homework, drawn as an open book. */
+export function HomeworkIcon() {
+  return (
+    <svg width="18" height="18" {...iconProps}>
+      <path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2ZM12 6v14" />
+    </svg>
+  );
+}
+
+export function ChatIcon() {
+  return (
+    <svg width="18" height="18" {...iconProps}>
+      <path d="M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12Z" />
+    </svg>
+  );
+}
