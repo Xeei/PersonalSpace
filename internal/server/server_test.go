@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Xeei/PersonalSpace/internal/calendar"
 	"github.com/Xeei/PersonalSpace/internal/github"
+	"github.com/Xeei/PersonalSpace/internal/homework"
 	"github.com/Xeei/PersonalSpace/internal/server"
 )
 
@@ -21,6 +23,9 @@ type serverDeps struct {
 	calendar    calendar.Source
 	calendarIDs []string
 	github      []github.Owner
+	// homeworkPath is the homework file; blank means a new one in a temporary folder.
+	homeworkPath string
+	assistant    homework.Assistant
 	// now fixes the clock; clock, when set, is a clock the test moves itself.
 	now   time.Time
 	clock *fakeClock
@@ -67,11 +72,19 @@ func startServerWith(t *testing.T, deps serverDeps) *httptest.Server {
 	if deps.clock == nil {
 		deps.clock = &fakeClock{now: deps.now}
 	}
+	if deps.homeworkPath == "" {
+		deps.homeworkPath = filepath.Join(t.TempDir(), "personalspace", "homework.json")
+	}
+	if deps.assistant == nil {
+		deps.assistant = &fakeAssistant{}
+	}
 	srv := httptest.NewServer(server.New(server.Options{
 		Frontend:    frontend,
 		Calendar:    deps.calendar,
 		CalendarIDs: deps.calendarIDs,
 		GitHub:      deps.github,
+		Homework:    homework.NewStore(deps.homeworkPath),
+		Assistant:   deps.assistant,
 		Now:         deps.clock.Now,
 	}))
 	t.Cleanup(srv.Close)
@@ -95,7 +108,7 @@ func get(t *testing.T, url string) (*http.Response, string) {
 func TestServesDashboardPageForEveryPageRoute(t *testing.T) {
 	srv := startServer(t)
 
-	for _, path := range []string{"/", "/calendar", "/github"} {
+	for _, path := range []string{"/", "/calendar", "/github", "/homework"} {
 		t.Run(path, func(t *testing.T) {
 			res, body := get(t, srv.URL+path)
 			if res.StatusCode != http.StatusOK {
@@ -147,7 +160,7 @@ func TestUnknownAPIPathIsJSONNotFound(t *testing.T) {
 	}
 }
 
-func TestDashboardIsReadOnly(t *testing.T) {
+func TestEverythingButHomeworkIsReadOnly(t *testing.T) {
 	srv := startServer(t)
 
 	for _, path := range []string{"/", "/calendar", "/api/calendar"} {

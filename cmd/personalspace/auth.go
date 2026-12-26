@@ -18,6 +18,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/Xeei/PersonalSpace/internal/config"
+	"github.com/Xeei/PersonalSpace/internal/deepseek"
 	"github.com/Xeei/PersonalSpace/internal/githubapi"
 	"github.com/Xeei/PersonalSpace/internal/googlecal"
 	"github.com/Xeei/PersonalSpace/internal/secrets"
@@ -123,6 +124,33 @@ func authGitHub(args []string, stdout, stderr io.Writer) error {
 	if err == nil && !slices.Contains(cfg.GitHub.Owners, name) {
 		fmt.Fprintf(stdout, "%s isn't in the config file yet. Add it to the owners under [github] in %s.\n", name, *configPath)
 	}
+	return nil
+}
+
+// authDeepSeek stores the DeepSeek API key in Keychain. Like a GitHub token, it
+// is read with hidden input, never from an argument.
+func authDeepSeek(args []string, stdout, stderr io.Writer) error {
+	flags := flag.NewFlagSet("auth deepseek", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() > 0 {
+		return errors.New("unexpected argument: the API key is asked for, never given as an argument")
+	}
+	fmt.Fprint(stderr, "DeepSeek API key (input hidden): ")
+	key, err := readSecret(os.Stdin)
+	fmt.Fprintln(stderr)
+	if err != nil {
+		return fmt.Errorf("reading the API key: %w", err)
+	}
+	if key == "" {
+		return errors.New("no API key given")
+	}
+	if err := deepseek.SaveKey(secrets.Keychain{}, key); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, "Stored the DeepSeek API key in Keychain. The Homework chat can use it now.")
 	return nil
 }
 

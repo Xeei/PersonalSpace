@@ -23,9 +23,9 @@ function sidebarLink(name: string) {
   return within(nav).getByRole('link', { name });
 }
 
-function expectCurrentPage(name: 'Overview' | 'Calendar' | 'GitHub') {
+function expectCurrentPage(name: 'Overview' | 'Calendar' | 'GitHub' | 'Homework') {
   expect(screen.getByRole('main', { name })).toBeInTheDocument();
-  for (const page of ['Overview', 'Calendar', 'GitHub']) {
+  for (const page of ['Overview', 'Calendar', 'GitHub', 'Homework']) {
     if (page === name) {
       expect(sidebarLink(page)).toHaveAttribute('aria-current', 'page');
     } else {
@@ -45,7 +45,7 @@ describe('Dashboard', () => {
     expectCurrentPage('Overview');
   });
 
-  test('the sidebar moves between the three pages and marks the current one', async () => {
+  test('the sidebar moves between the pages and marks the current one', async () => {
     const user = userEvent.setup();
     renderDashboard('/');
 
@@ -54,6 +54,9 @@ describe('Dashboard', () => {
 
     await user.click(sidebarLink('GitHub'));
     expectCurrentPage('GitHub');
+
+    await user.click(sidebarLink('Homework'));
+    expectCurrentPage('Homework');
 
     await user.click(sidebarLink('Overview'));
     expectCurrentPage('Overview');

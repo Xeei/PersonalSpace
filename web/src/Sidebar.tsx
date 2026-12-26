@@ -1,6 +1,6 @@
 import { Link, NavLink } from 'react-router';
 import type { GitHubData } from './api';
-import { GitHubIcon } from './icons';
+import { GitHubIcon, HomeworkIcon } from './icons';
 import { REFRESH_INTERVAL_MS, useRefresh } from './refresh';
 import { formatTime } from './time';
 import { useWidget } from './useWidget';
@@ -9,6 +9,7 @@ const pages = [
   { to: '/', label: 'Overview', icon: <OverviewIcon /> },
   { to: '/calendar', label: 'Calendar', icon: <CalendarIcon /> },
   { to: '/github', label: 'GitHub', icon: <GitHubIcon /> },
+  { to: '/homework', label: 'Homework', icon: <HomeworkIcon /> },
 ];
 
 export function Sidebar() {

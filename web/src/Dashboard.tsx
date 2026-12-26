@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { CalendarWidget } from './CalendarWidget';
 import { GitHubWidget } from './GitHubWidget';
+import { HomeworkPage } from './HomeworkPage';
 import { AutoRefresh } from './refresh';
 import { Sidebar } from './Sidebar';
 
@@ -49,6 +50,14 @@ function DashboardLayout() {
               <div className="page-widget">
                 <GitHubWidget />
               </div>
+            </Page>
+          }
+        />
+        <Route
+          path="/homework"
+          element={
+            <Page name="Homework" eyebrow={todayLabel()} title="Homework">
+              <HomeworkPage />
             </Page>
           }
         />

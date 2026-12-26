@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ContributionGraph } from './ContributionGraph';
 import type { CIStatus, GitHubData, GitHubIssue, GitHubItem, GitHubPullRequest, Role } from './api';
-import { ArrowIcon, GitHubIcon, iconProps, RetryIcon } from './icons';
+import { ArrowIcon, CheckIcon, GitHubIcon, iconProps, RetryIcon } from './icons';
 import { formatAge, formatDateTime } from './time';
 import { useWidget, type WidgetResult } from './useWidget';
 import { retryText, StaleBanner, WidgetHeader } from './WidgetHeader';
@@ -215,14 +215,6 @@ function LoadingSkeleton() {
         </div>
       ))}
     </div>
-  );
-}
-
-function CheckIcon({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} {...iconProps} strokeWidth={size < 16 ? 3 : 2.4}>
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
   );
 }
 

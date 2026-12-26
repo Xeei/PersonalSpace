@@ -10,9 +10,10 @@ export type WidgetResult<T> = { status: 'loading' } | { status: 'done'; envelope
  * While a refresh is in flight the Widget keeps showing what it has. When the
  * Dashboard's own server can't be reached, the Widget counts as unavailable.
  * After a failure the server names a retry time, and the Widget asks again
- * then rather than waiting for the next refresh.
+ * then rather than waiting for the next refresh. A Widget that changes its own
+ * information passes a new version to fetch it again.
  */
-export function useWidget<T>(path: string): WidgetResult<T> {
+export function useWidget<T>(path: string, version = 0): WidgetResult<T> {
   const { tick } = useRefresh();
   const [result, setResult] = useState<WidgetResult<T>>({ status: 'loading' });
   const [retry, setRetry] = useState(0);
@@ -31,7 +32,7 @@ export function useWidget<T>(path: string): WidgetResult<T> {
     return () => {
       current = false;
     };
-  }, [path, tick, retry]);
+  }, [path, version, tick, retry]);
 
   const nextRetryAt = result.status === 'done' ? result.envelope.nextRetryAt : undefined;
   useEffect(() => {
