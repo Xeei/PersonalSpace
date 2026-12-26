@@ -49,6 +49,8 @@ type homeworkEnvelope struct {
 	Data  *struct {
 		Open []homeworkItem `json:"open"`
 		Done []homeworkItem `json:"done"`
+		// CalendarSync is nil when the copy to Google Calendar is off.
+		CalendarSync *string `json:"calendarSync"`
 	} `json:"data"`
 }
 

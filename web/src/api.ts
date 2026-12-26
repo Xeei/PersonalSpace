@@ -94,7 +94,12 @@ export type HomeworkData = {
   open: HomeworkItem[];
   /** Finished, newest first. */
   done: HomeworkItem[];
+  /** How the copy in Google Calendar stands; absent when that is turned off. */
+  calendarSync?: CalendarSync;
 };
+
+/** waiting: a change is being copied; signIn: the owner has to sign in to Google; failed: it is tried again later. */
+export type CalendarSync = 'waiting' | 'synced' | 'signIn' | 'failed';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 

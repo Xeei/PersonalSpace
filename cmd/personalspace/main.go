@@ -19,6 +19,7 @@ import (
 	"github.com/Xeei/PersonalSpace/internal/githubapi"
 	"github.com/Xeei/PersonalSpace/internal/googlecal"
 	"github.com/Xeei/PersonalSpace/internal/homework"
+	"github.com/Xeei/PersonalSpace/internal/homeworksync"
 	"github.com/Xeei/PersonalSpace/internal/secrets"
 	"github.com/Xeei/PersonalSpace/internal/server"
 	"github.com/Xeei/PersonalSpace/internal/webui"
@@ -101,21 +102,32 @@ func serve(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("listening on port %d: %w", cfg.Port, err)
 	}
 
+	google := &googlecal.Source{Store: secrets.Keychain{}}
+	homeworkStore := homework.NewStore(homeworkPath)
+	var homeworkSync *homeworksync.Syncer
+	if cfg.Homework.GoogleCalendar {
+		homeworkSync = homeworksync.New(homeworkStore, &googlecal.Homework{Source: google}, time.Now)
+	}
+
 	srv := &http.Server{
 		Handler: server.New(server.Options{
-			Frontend:    webui.FS(),
-			Calendar:    &googlecal.Source{Store: secrets.Keychain{}},
-			CalendarIDs: cfg.Calendar.IDs,
-			GitHub:      githubOwners(cfg.GitHub.Owners),
-			Homework:    homework.NewStore(homeworkPath),
-			Assistant:   &deepseek.Assistant{Store: secrets.Keychain{}},
-			ChatModel:   &deepseek.Model{Store: secrets.Keychain{}},
-			Now:         time.Now,
+			Frontend:     webui.FS(),
+			Calendar:     google,
+			CalendarIDs:  cfg.Calendar.IDs,
+			GitHub:       githubOwners(cfg.GitHub.Owners),
+			Homework:     homeworkStore,
+			HomeworkSync: homeworkSync,
+			Assistant:    &deepseek.Assistant{Store: secrets.Keychain{}},
+			ChatModel:    &deepseek.Model{Store: secrets.Keychain{}},
+			Now:          time.Now,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if homeworkSync != nil {
+		go homeworkSync.Run(ctx)
+	}
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()

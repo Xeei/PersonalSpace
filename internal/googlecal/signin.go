@@ -15,18 +15,26 @@ import (
 	"golang.org/x/oauth2"
 )
 
+// Grant is what a completed sign-in gives.
+type Grant struct {
+	RefreshToken string
+	// Read and Homework are what the owner allowed: reading calendars, and
+	// making a calendar for Homework. Google lets them untick either.
+	Read, Homework bool
+}
+
 // SignIn runs Google's one-time browser sign-in for a desktop app and returns the
-// refresh token. It catches the redirect on a temporary port on 127.0.0.1,
+// refresh token and what it allows. It catches the redirect on a temporary port on 127.0.0.1,
 // and uses PKCE and a state check. openBrowser opens the sign-in page; the URL
 // is also printed to out in case the browser doesn't open.
-func SignIn(ctx context.Context, c Client, openBrowser func(url string) error, out io.Writer) (string, error) {
+func SignIn(ctx context.Context, c Client, openBrowser func(url string) error, out io.Writer) (Grant, error) {
 	state, err := randomString()
 	if err != nil {
-		return "", err
+		return Grant{}, err
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return "", fmt.Errorf("opening a local port for the sign-in redirect: %w", err)
+		return Grant{}, fmt.Errorf("opening a local port for the sign-in redirect: %w", err)
 	}
 	conf := oauthConfig(c, "http://"+ln.Addr().String())
 	verifier := oauth2.GenerateVerifier()
@@ -91,20 +99,27 @@ func SignIn(ctx context.Context, c Client, openBrowser func(url string) error, o
 	select {
 	case res = <-results:
 	case <-ctx.Done():
-		return "", fmt.Errorf("waiting for the browser sign-in: %w", ctx.Err())
+		return Grant{}, fmt.Errorf("waiting for the browser sign-in: %w", ctx.Err())
 	}
 	if res.err != nil {
-		return "", res.err
+		return Grant{}, res.err
 	}
 
 	tok, err := conf.Exchange(ctx, res.code, oauth2.VerifierOption(verifier))
 	if err != nil {
-		return "", fmt.Errorf("exchanging the sign-in code with Google: %w", err)
+		return Grant{}, fmt.Errorf("exchanging the sign-in code with Google: %w", err)
 	}
 	if tok.RefreshToken == "" {
-		return "", errors.New("google returned no refresh token; remove PersonalSpace's access at https://myaccount.google.com/permissions and sign in again")
+		return Grant{}, errors.New("google returned no refresh token; remove PersonalSpace's access at https://myaccount.google.com/permissions and sign in again")
 	}
-	return tok.RefreshToken, nil
+	// Without a list, the owner allowed what was asked.
+	granted, ok := tok.Extra("scope").(string)
+	unknown := !ok || granted == ""
+	return Grant{
+		RefreshToken: tok.RefreshToken,
+		Read:         unknown || allows(granted, readonlyScope),
+		Homework:     unknown || allows(granted, homeworkScope),
+	}, nil
 }
 
 func randomString() (string, error) {

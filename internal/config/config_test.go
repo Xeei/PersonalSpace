@@ -137,3 +137,19 @@ func TestBlankGitHubOwnerIsAnErrorNamingTheFile(t *testing.T) {
 		t.Errorf("Load() error = %v, want one naming %s", err, path)
 	}
 }
+
+func TestHomeworkIsCopiedToGoogleCalendarUnlessTurnedOff(t *testing.T) {
+	for contents, want := range map[string]bool{
+		"port = 9000\n":                         true,
+		"[homework]\n":                          true,
+		"[homework]\ngoogle_calendar = false\n": false,
+	} {
+		cfg, err := config.Load(writeConfig(t, contents))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Homework.GoogleCalendar != want {
+			t.Errorf("%q: GoogleCalendar = %v, want %v", contents, cfg.Homework.GoogleCalendar, want)
+		}
+	}
+}

@@ -38,13 +38,36 @@ func DefaultPath() (string, error) {
 
 type file struct {
 	Items []Item `json:"items"`
+	// CalendarID is the Google calendar the Homework is copied to; blank before the first copy.
+	CalendarID string `json:"googleCalendarId,omitempty"`
 }
 
 // List returns every item, oldest first.
 func (s *Store) List() ([]Item, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.read()
+	f, err := s.read()
+	return f.Items, err
+}
+
+// CalendarID returns the Google calendar the Homework is copied to, or blank.
+func (s *Store) CalendarID() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, err := s.read()
+	return f.CalendarID, err
+}
+
+// SetCalendarID remembers the Google calendar the Homework is copied to.
+func (s *Store) SetCalendarID(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, err := s.read()
+	if err != nil {
+		return err
+	}
+	f.CalendarID = id
+	return s.write(f)
 }
 
 // Add saves a new item and returns it.
@@ -84,39 +107,39 @@ func indexOf(items []Item, id string) int {
 func (s *Store) update(change func([]Item) ([]Item, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	items, err := s.read()
+	f, err := s.read()
 	if err != nil {
 		return err
 	}
-	if items, err = change(items); err != nil {
+	if f.Items, err = change(f.Items); err != nil {
 		return err
 	}
-	return s.write(items)
+	return s.write(f)
 }
 
-func (s *Store) read() ([]Item, error) {
+func (s *Store) read() (file, error) {
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return file{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("reading the homework file: %w", err)
+		return file{}, fmt.Errorf("reading the homework file: %w", err)
 	}
 	var f file
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("homework file %s: %w", s.path, err)
+		return file{}, fmt.Errorf("homework file %s: %w", s.path, err)
 	}
-	return f.Items, nil
+	return f, nil
 }
 
 // write replaces the file in one step, so a crash never leaves half a file.
-func (s *Store) write(items []Item) (err error) {
+func (s *Store) write(f file) (err error) {
 	defer func() {
 		if err != nil {
 			err = fmt.Errorf("writing the homework file: %w", err)
 		}
 	}()
-	data, err := json.MarshalIndent(file{Items: items}, "", "  ")
+	data, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
 	}
